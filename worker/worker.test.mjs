@@ -83,6 +83,7 @@ beforeEach(() => {
   db.exec(readFileSync('database/d1/migrations/0008_native_auth_foundation.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0009_totp_replay_protection.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0010_table_guest_pin_and_fssai.sql', 'utf8'))
+  db.exec(readFileSync('database/d1/migrations/0011_shared_daily_table_pin.sql', 'utf8'))
   db.exec('CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)')
   db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(
     '0001_platform_core.sql'
@@ -97,6 +98,7 @@ beforeEach(() => {
     '0008_native_auth_foundation.sql',
     '0009_totp_replay_protection.sql',
     '0010_table_guest_pin_and_fssai.sql',
+    '0011_shared_daily_table_pin.sql',
   ]) db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(name)
   tenantId = crypto.randomUUID()
   db.prepare('INSERT INTO tenants(id,name,slug,status) VALUES(?,?,?,?)').run(tenantId, 'Test Restaurant', 'test-restaurant', 'active')

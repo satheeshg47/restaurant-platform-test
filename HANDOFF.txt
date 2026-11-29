@@ -146,3 +146,8 @@ CI FAILURE DIAGNOSIS — 2026-11-29
 - Fixed the chart loop to use point.day.day as the React key and selection identifier, retained point.day as the selected daily record, and removed the unused import.
 - QA's secondary missing JSON report error was a consequence of compilation stopping before Playwright started; no Playwright tests ran in that attempt.
 - Next run must verify build, both viewport suites and migrations including new shared-PIN migrations. Do not merge or deploy until all required checks pass.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Build #620 passed the frontend stage and API tests exposed one fixture mismatch: worker/worker.test.mjs constructs its in-memory D1 schema by applying migrations 0001–0010 manually. The new settings SELECT correctly requires migration 0011, but the test fixture had not applied it or recorded it in d1_migrations, causing the owner settings endpoint to return HTTP 500.
+- Updated the in-memory worker test fixture to apply and record migration 0011. This affects only disposable test databases, not production or Demo Bistro data.
