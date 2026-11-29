@@ -85,6 +85,7 @@ beforeEach(() => {
   db.exec(readFileSync('database/d1/migrations/0009_totp_replay_protection.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0010_table_guest_pin_and_fssai.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0011_shared_daily_table_pin.sql', 'utf8'))
+  db.exec(readFileSync('database/d1/migrations/0012_partner_lead_onboarding.sql', 'utf8'))
   db.exec('CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)')
   db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(
     '0001_platform_core.sql'
@@ -248,7 +249,7 @@ test('D1 health, readiness and protected Super Admin session work', async () => 
   assert.equal(ready.status, 200)
   const readiness = await ready.json()
   assert.equal(readiness.checks.schema, 'complete')
-  assert.equal(readiness.latest_migration, '0011_shared_daily_table_pin.sql')
+  assert.equal(readiness.latest_migration, '0012_partner_lead_onboarding.sql')
 
   const unauthorized = await call('/admin/session')
   assert.equal(unauthorized.status, 401)
