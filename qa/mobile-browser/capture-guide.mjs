@@ -31,7 +31,7 @@ const notes = {
   'Restaurant Owner — Reviews': 'Read and manage customer feedback.',
   'Restaurant Owner — Staff access': 'Invite and manage team members and their Cook, Waiter or Manager roles.',
   'Restaurant Owner — Support inbox': 'Contact the platform administrator and review support conversations.',
-  'Restaurant Guest — Table PIN gate': 'A saved QR link is not enough to order: guests need the current two-hour PIN shared by staff.' ,
+  'Restaurant Guest — Table PIN gate': 'Optional gate shown only when the owner enables the shared daily PIN. By default, guests scan an active table QR and order without waiting for a staff PIN.',
   'Restaurant Guest — QR menu': 'Guests scan an active table QR and browse the menu immediately when PIN protection is off. If enabled, one shared daily PIN protects every table.',
   'Restaurant Guest — Item customization': 'Choose a portion and required or optional add-ons before adding an item to the cart.',
   'Restaurant Guest — Order review': 'Check quantities and prices before submitting. This guide does not submit a live order.',
