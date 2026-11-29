@@ -13,7 +13,7 @@ jobs:
   production-role-smoke:
     name: Live owner and staff access verification
     # This release opts out of live Demo Bistro staff mutations; isolated QA and read-only live smoke still run.
-    if: ${{ github.event.workflow_run.conclusion == 'success' && !contains(github.event.workflow_run.head_commit.message, '[skip-demo-db-smoke]') }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && !contains(github.event.workflow_run.head_commit.message, '[skip-demo-db-smoke]') && !contains(github.event.workflow_run.head_commit.message, '[protect-demo-db]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
