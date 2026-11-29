@@ -7,7 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import worker from './index.ts'
 import { handleRestaurantDataExport } from './restaurant-export.ts'
 import { decryptTotpSecret, generateTotpCode, hashPassword } from './native-auth-crypto.ts'
-import { dailySharedGuestPin } from './guest-session-security.ts'
+import { dailySharedGuestPin, verifyGuestSessionPin } from './guest-session-security.ts'
 
 class Statement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = [] }
@@ -705,15 +705,21 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
 
   const settings = await call('/restaurant/green-leaf-kitchen/settings', { accessToken: ownerAccess })
   assert.equal(settings.status, 200)
-  const initialSettings = (await settings.json()).settings
+  const initialSettingsPayload = await settings.json()
+  const initialSettings = initialSettingsPayload.settings
   assert.equal(initialSettings.display_name, 'Green Leaf Kitchen')
   assert.equal(initialSettings.shared_table_pin_enabled, false)
+  assert.equal(initialSettingsPayload.daily_shared_table_pin, null)
   const sharedPinEnabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: true } })
   assert.equal(sharedPinEnabled.status, 200)
-  assert.equal((await sharedPinEnabled.json()).settings.shared_table_pin_enabled, true)
+  const enabledSettings = await sharedPinEnabled.json()
+  assert.equal(enabledSettings.settings.shared_table_pin_enabled, true)
+  assert.match(enabledSettings.daily_shared_table_pin, /^\d{6}$/)
   const sharedPinDisabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: false } })
   assert.equal(sharedPinDisabled.status, 200)
-  assert.equal((await sharedPinDisabled.json()).settings.shared_table_pin_enabled, false)
+  const disabledSettings = await sharedPinDisabled.json()
+  assert.equal(disabledSettings.settings.shared_table_pin_enabled, false)
+  assert.equal(disabledSettings.daily_shared_table_pin, null)
 
   const saved = await call('/restaurant/green-leaf-kitchen/settings', {
     method: 'PATCH', accessToken: ownerAccess,
@@ -824,8 +830,8 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
   })
   assert.equal(opened.status, 201)
   const session = (await opened.json()).session
-  assert.match(session.guest_pin, /^\d{6}$/)
-  assert.ok(Date.parse(session.guest_pin_expires_at) > Date.now())
+  assert.equal(session.guest_pin, null)
+  assert.equal(session.guest_pin_expires_at, null)
   const blockedDeactivate = await call(`/restaurant/green-leaf-kitchen/tables/${table.table.id}`, {
     method: 'PATCH', accessToken: ownerAccess, body: { active: false },
   })
@@ -855,6 +861,7 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
   assert.equal(guestData.table.id, table.table.id)
   assert.equal(guestData.session.id, session.id)
   assert.equal(Object.hasOwn(guestData.session, 'guest_pin'), false)
+  assert.equal(guestData.restaurant.shared_table_pin_enabled, false)
   assert.equal(guestData.restaurant.display_name, 'Green Leaf Foods')
   assert.equal(guestData.categories.length, 1)
   assert.equal(guestData.items.length, 1)
@@ -863,33 +870,11 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
 
   const selectedVariant = db.prepare('SELECT id FROM restaurant_menu_variants WHERE tenant_id=? AND item_id=?').get(tenant.id, item.id)
   const guestVerifyPath = `/restaurant/green-leaf-kitchen/guest/${table.qr_token}/session/verify`
-  const missingPin = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: '' } })
-  assert.equal(missingPin.status, 401)
-  assert.equal((await missingPin.json()).error, 'guest_pin_required')
-  const wrongPin = String((Number(session.guest_pin) + 1) % 1000000).padStart(6, '0')
-  const invalidPin = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: wrongPin } })
-  assert.equal(invalidPin.status, 401)
-  assert.equal((await invalidPin.json()).error, 'guest_pin_invalid')
-  const expiredPin = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: session.guest_pin } })
-  assert.equal(expiredPin.status, 200)
-  assert.equal((await expiredPin.json()).verified, true)
-  db.prepare("UPDATE restaurant_table_sessions SET guest_pin_expires_at='2000-01-01T00:00:00.000Z' WHERE tenant_id=? AND id=?").run(tenant.id, session.id)
-  const expiredAttempt = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: session.guest_pin } })
-  assert.equal(expiredAttempt.status, 410)
-  assert.equal((await expiredAttempt.json()).error, 'guest_pin_expired')
-  const rotatedPin = await call(`/restaurant/green-leaf-kitchen/tables/${table.table.id}/sessions/${session.id}/pin`, { method: 'POST', accessToken: ownerAccess, body: {} })
-  assert.equal(rotatedPin.status, 200)
-  const oldPin = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: session.guest_pin } })
-  assert.equal(oldPin.status, 401)
-  session.guest_pin = (await rotatedPin.json()).session.guest_pin
-  const verifiedPin = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: session.guest_pin } })
-  assert.equal(verifiedPin.status, 200)
-
-  const orderPayload = { session_id: session.id, guest_pin: session.guest_pin, idempotency_key: 'guest-order-test-0001', note: '  No   onions  ', items: [{ item_id: item.id, variant_id: selectedVariant.id, quantity: 2 }] }
+  const pinlessVerification = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id } })
+  assert.equal(pinlessVerification.status, 200)
+  assert.equal((await pinlessVerification.json()).verified, true)
   const guestOrderPath = `/restaurant/green-leaf-kitchen/guest/${table.qr_token}/orders`
-  const missingOrderPin = await call(guestOrderPath, { method: 'POST', body: { ...orderPayload, guest_pin: undefined } })
-  assert.equal(missingOrderPin.status, 401)
-  assert.equal((await missingOrderPin.json()).error, 'guest_pin_required')
+  const orderPayload = { session_id: session.id, idempotency_key: 'guest-order-test-0001', note: '  No   onions  ', items: [{ item_id: item.id, variant_id: selectedVariant.id, quantity: 2 }] }
   const placed = await call(guestOrderPath, { method: 'POST', body: orderPayload })
   assert.equal(placed.status, 201)
   const placedBody = await placed.json()
@@ -907,15 +892,38 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
   assert.equal(guestOrderStatus.status, 200)
   assert.equal((await guestOrderStatus.json()).items.length, 1)
   const cancellationRequest = await call(`/restaurant/green-leaf-kitchen/guest/${table.qr_token}/orders/${placedBody.order.id}/cancel`, {
-    method: 'POST', body: { session_id: session.id, guest_pin: session.guest_pin },
+    method: 'POST', body: { session_id: session.id },
   })
   assert.equal(cancellationRequest.status, 201)
   assert.equal((await cancellationRequest.json()).request.status, 'open')
   const guestServiceRequest = await call(`/restaurant/green-leaf-kitchen/guest/${table.qr_token}/requests`, {
-    method: 'POST', body: { session_id: session.id, guest_pin: session.guest_pin, request_type: 'need_water', note: 'Please bring water' },
+    method: 'POST', body: { session_id: session.id, request_type: 'need_water', note: 'Please bring water' },
   })
   assert.equal(guestServiceRequest.status, 201)
   assert.equal((await guestServiceRequest.json()).request.status, 'open')
+
+  const enabledSharedPin = await call('/restaurant/green-leaf-kitchen/settings', {
+    method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: true },
+  })
+  assert.equal(enabledSharedPin.status, 200)
+  const sharedPin = (await enabledSharedPin.json()).daily_shared_table_pin
+  assert.match(sharedPin, /^\d{6}$/)
+  const sharedPinMissing = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id } })
+  assert.equal(sharedPinMissing.status, 401)
+  assert.equal((await sharedPinMissing.json()).error, 'guest_pin_required')
+  const wrongSharedPin = sharedPin === '000000' ? '000001' : '000000'
+  const sharedPinInvalid = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: wrongSharedPin } })
+  assert.equal(sharedPinInvalid.status, 401)
+  assert.equal((await sharedPinInvalid.json()).error, 'guest_pin_invalid')
+  const sharedPinValid = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id, pin: sharedPin } })
+  assert.equal(sharedPinValid.status, 200)
+  const showSharedPin = await call(`/restaurant/green-leaf-kitchen/tables/${table.table.id}/sessions/${session.id}/pin`, {
+    method: 'POST', accessToken: ownerAccess, body: {},
+  })
+  assert.equal(showSharedPin.status, 200)
+  assert.equal((await showSharedPin.json()).session.guest_pin, sharedPin)
+  const sharedPinMenu = await call(`/restaurant/green-leaf-kitchen/guest/${table.qr_token}/menu`)
+  assert.equal((await sharedPinMenu.json()).restaurant.shared_table_pin_enabled, true)
   assert.equal(db.prepare('SELECT count(*) AS count FROM restaurant_orders WHERE tenant_id=? AND session_id=?').get(tenant.id, session.id).count, 2)
   const orderItemId = db.prepare('SELECT id FROM restaurant_order_items WHERE tenant_id=? AND order_id=?').get(tenant.id, placedBody.order.id).id
   const queue = await call('/restaurant/green-leaf-kitchen/kitchen/queue', { accessToken: ownerAccess })
@@ -1147,4 +1155,74 @@ test('daily shared guest PIN is six digits and deterministic for the tenant busi
   const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
   assert.match(first, /^\d{6}$/)
   assert.equal(second, first)
+})
+
+
+test('guest QR ordering skips PIN verification when shared PIN protection is disabled', async () => {
+  const sessionId = crypto.randomUUID()
+  const tableId = crypto.randomUUID()
+  const openSession = {
+    id: sessionId,
+    guest_pin_hash: null,
+    guest_pin_expires_at: null,
+    guest_pin_attempts: 0,
+    shared_table_pin_enabled: 0,
+    timezone: 'Asia/Kolkata',
+  }
+  const fakeEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /restaurant_table_sessions/)
+        return { bind() { return this }, async first() { return openSession } }
+      },
+    },
+  }
+  const verified = await verifyGuestSessionPin(fakeEnv, tenantId, tableId, sessionId, undefined)
+  assert.equal(verified.id, sessionId)
+
+  const noOpenSession = {
+    ...fakeEnv,
+    DB: { prepare() { return { bind() { return this }, async first() { return null } } } },
+  }
+  await assert.rejects(
+    () => verifyGuestSessionPin(noOpenSession, tenantId, tableId, sessionId, undefined),
+    error => error.message === 'table_session_not_open' && error.status === 409,
+  )
+})
+
+test('one shared daily PIN verifies across tables and still rejects incorrect PINs', async () => {
+  const sessionId = crypto.randomUUID()
+  const openSession = {
+    id: sessionId,
+    guest_pin_hash: null,
+    guest_pin_expires_at: null,
+    guest_pin_attempts: 0,
+    shared_table_pin_enabled: 1,
+    timezone: 'Asia/Kolkata',
+  }
+  const pin = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  const updated = []
+  const fakeEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) { this.values = values; return this },
+          async first() { return openSession },
+          async run() { updated.push({ sql, values: this.values }); return { success: true } },
+        }
+      },
+    },
+  }
+  for (const tableId of [crypto.randomUUID(), crypto.randomUUID()]) {
+    const verified = await verifyGuestSessionPin(fakeEnv, tenantId, tableId, sessionId, pin)
+    assert.equal(verified.id, sessionId)
+  }
+  const wrongPin = pin === '000000' ? '000001' : '000000'
+  await assert.rejects(
+    () => verifyGuestSessionPin(fakeEnv, tenantId, crypto.randomUUID(), sessionId, wrongPin),
+    error => error.message === 'guest_pin_invalid' && error.status === 401,
+  )
+  assert.equal(updated.length, 1)
 })

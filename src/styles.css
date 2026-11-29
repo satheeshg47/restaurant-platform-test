@@ -705,7 +705,7 @@
  .owner-workspace-layout{grid-template-columns:minmax(0,1fr);gap:10px}
  .owner-mobile-nav-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:10px 12px;border:1px solid #e4e7ef;border-radius:9px;background:#fff;color:#37435a;font-size:12px;font-weight:800;text-align:left}
  .owner-mobile-nav-toggle span{margin-left:auto;color:#8a93a3;font-size:10px;font-weight:600}
- .owner-workspace-sidebar{position:fixed;z-index:71;left:0;top:0;bottom:0;width:min(82vw,300px);max-height:100dvh;overflow-y:auto;border-radius:0 14px 14px 0;box-shadow:12px 0 35px #10182830;transform:translateX(-110%);transition:transform .2s ease}
+ .owner-workspace-sidebar{position:fixed;z-index:71;left:0;top:0;bottom:0;width:min(82vw,300px);max-height:100dvh;overflow-y:auto;padding-bottom:calc(82px + env(safe-area-inset-bottom));border-radius:0 14px 14px 0;box-shadow:12px 0 35px #10182830;transform:translateX(-110%);transition:transform .2s ease}
  .owner-workspace-sidebar.open{transform:translateX(0)}
  .owner-workspace-sidebar-title button{display:grid;place-items:center}
  .owner-workspace-scrim{display:block;position:fixed;z-index:70;inset:0;border:0;background:#10182866}
@@ -810,20 +810,21 @@
 .app-open-workspace:hover{background:#ece9ff}
 @media(max-width:760px){.app-row{flex-wrap:wrap;gap:9px}.app-open-workspace{margin-left:44px;min-height:38px;font-size:11px}.app-row .status{margin-left:auto}}
 
-/* Owner workspace mobile app navigation */
-.owner-mobile-bottom-nav{display:none}
-@media(max-width:760px){
- .owner-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
- .owner-workspace-heading{gap:10px}
- .owner-workspace-back{min-height:38px;white-space:nowrap}
- .owner-mobile-bottom-nav{position:fixed;z-index:72;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e8ebf2;box-shadow:0 -8px 28px #1b29400d}
- .owner-mobile-bottom-nav button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:48px;border:0;background:transparent;color:#8590a2;font-size:10px;font-weight:700;border-radius:10px}
- .owner-mobile-bottom-nav button.active{color:#5c50cb;background:#f2f0ff}
- .owner-mobile-bottom-nav button:active{transform:scale(.96)}
- .owner-workspace-main{padding-bottom:8px}
+/* Fixed five-item restaurant quick access bar on mobile and desktop. */
+.owner-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.owner-mobile-bottom-nav{position:fixed;z-index:100;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e8ebf2;box-shadow:0 -8px 28px #1b29400d}
+.owner-mobile-bottom-nav button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:48px;padding:4px 2px;border:0;background:transparent;color:#8590a2;font-size:11px;font-weight:700;border-radius:10px;white-space:nowrap;overflow:hidden}
+.owner-mobile-bottom-nav button span{display:block;max-width:100%;white-space:nowrap;line-height:1.1;overflow:hidden;text-overflow:clip}
+.owner-mobile-bottom-nav button.active{color:#5c50cb;background:#f2f0ff}
+.owner-mobile-bottom-nav button:active{transform:scale(.98)}
+.owner-workspace-main{padding-bottom:8px}
+@media(min-width:761px){
+ .owner-mobile-bottom-nav{padding-left:16px;padding-right:16px}
+ .owner-mobile-bottom-nav button{min-height:52px;font-size:12px}
+ .owner-workspace-sidebar{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+ .owner-workspace-sidebar:not(.open) nav button[data-tool="support"]:not(.active){display:none}
 }
-
-@media(max-width:760px){.owner-mobile-nav-toggle{display:none}}
+@media(max-width:760px){.owner-workspace-heading{gap:10px}.owner-workspace-back{min-height:38px;white-space:nowrap}.owner-mobile-nav-toggle{display:none}}
 
 
 /* Restaurant workspace table layout and QR dialog fixes */
@@ -1112,3 +1113,5 @@
 
 .restaurant-table-card>.restaurant-table-quick-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0}
 .restaurant-table-card>.restaurant-table-quick-actions button{width:100%;min-width:36px}
+
+.restaurant-shared-daily-pin{display:block;margin:8px 0 4px;font-size:26px;line-height:1.2;letter-spacing:.18em;font-weight:800;color:#2d315f;font-variant-numeric:tabular-nums}

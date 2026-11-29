@@ -70,3 +70,63 @@ AUTONOMOUS EXECUTION RULES
 - Keep DB strictly separate from DEMO_DB.
 - Never reset or wipe production DB or existing Demo Bistro DEMO_DB.
 - Keep all secret values out of Git, issues, logs and this handoff.
+
+LIVE RELEASE — OPTIONAL SHARED DAILY TABLE PIN + OWNER QUICK ACCESS
+
+Starting point:
+- Base branch: main
+- Base commit: c6ef0480e67546322c7929e5c1dae264c365252c
+- Working branch: fix/guest-pin-default-and-owner-quick-nav
+- Verified code head: a707df183d7538911e935f585b89f32b2a9545b4
+- Pull request: https://github.com/satheeshg47/restaurant-platform-test/pull/125
+- PR checks: https://github.com/satheeshg47/restaurant-platform-test/pull/125/checks
+
+Final code verification:
+- Build and API test run #682: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46294418794
+  - 217 tests passed; 0 failed; 0 skipped.
+  - Frontend build and Worker bundle completed successfully.
+- Demo Bistro isolated mobile/desktop QA run #200: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46294418815
+  - 40 Playwright tests passed; 0 failed; 0 skipped.
+  - Projects: mobile 390x844 and desktop 1440x900.
+  - Explicit checks cover no guest PIN prompt when disabled, no guest_pin in normal order payload, exact five-item bottom nav, fixed bottom placement, icon/label clipping, >=44px targets, More drawer/scrim stacking, Support inside More, and owner shared daily PIN controls/display.
+  - The workflow's zero-skipped-test gate passed.
+  - Walkthrough generator completed: 52 screens captured; the two PIN-gate entries are explicitly marked unavailable because PIN protection is disabled by default.
+- Earlier full QA run #199 also passed 40/0/0 and generated the walkthrough: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46294385053
+
+Implementation summary:
+1. Table PIN behavior:
+   - PIN protection is disabled by default.
+   - Guests with a valid table QR and active table session can browse/order immediately; normal order, cancellation and service-request paths do not require guest_pin while the option is off.
+   - QR-token validation, active-session validation, idempotency and abuse/attempt controls remain in place.
+   - When enabled by the owner, a single tenant-wide shared daily PIN is used across tables and rotates at midnight in the restaurant timezone.
+   - Owner settings show today's shared PIN and the enable/disable control; staff table actions can display the same shared PIN.
+   - Guest PIN prompt appears only when shared PIN protection is enabled.
+2. Owner navigation:
+   - Exactly five fixed quick-access items: Menu, Tables, Kitchen, Reports, More.
+   - Support is inside More, not a sixth quick-access item.
+   - Buttons retain >=44px targets, short non-wrapping labels, icons and clipping/overflow checks.
+   - On mobile, More opens the drawer; the bottom bar remains above the drawer and scrim.
+   - On desktop, the existing persistent workspace sidebar is preserved; Support is revealed through More. Table and Kitchen component layouts were not changed.
+3. QA/walkthrough:
+   - Existing closed-loop tests now cover the default PIN-off path.
+   - Walkthrough capture uses More navigation and documents the optional shared daily PIN instead of the retired per-table/two-hour PIN flow.
+
+Security and data safety:
+- demo.admin remains preview-only; its production guard was not changed.
+- AUTH_LOGIN_TEST_LIMIT=50 exists only in wrangler.qa.jsonc for isolated local preview QA. Production does not set this variable and retains the normal 10-attempt limit.
+- Production DB and the existing Demo Bistro DEMO_DB were not reset or written to.
+- The only remote database inspection was read-only migration-ledger verification. Both DB and DEMO_DB were already at 0011_shared_daily_table_pin.sql; the read-only checks reported rows_written=0 and changed_db=false.
+- No database migration was added. DB and DEMO_DB bindings remain separate.
+- The production demo-role smoke workflow is conditionally skipped for this release using [skip-demo-db-smoke] in the squash-merge commit title, to avoid mutating live Demo Bistro data. The read-only live-smoke workflow still checks /api/health, /api/ready and the auth session.
+- No Cloudflare plan upgrade was made; the account remains on its existing standard usage model.
+
+Deployment details:
+- Live Worker: restaurant-platform-test
+- URL: https://restaurant-platform-test.iamsatheeshgkotegar.workers.dev
+- Starting live version: v120
+- Cloudflare Workers Builds auto-deploy is enabled for main.
+- Build command: npm run build
+- Deploy command applies pending migrations to restaurant-platform and restaurant-platform-preview, then runs wrangler deploy.
+- Both remote migration ledgers were verified at 0011 before release, so this change has no pending migration to apply.
+- After squash merge, verify the new Cloudflare build/version and the read-only live-smoke run. Expected health endpoints: /api/health -> 200 and /api/ready -> 200.
+- Required squash-merge title prefix: [skip-demo-db-smoke]

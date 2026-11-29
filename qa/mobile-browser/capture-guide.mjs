@@ -31,8 +31,8 @@ const notes = {
   'Restaurant Owner — Reviews': 'Read and manage customer feedback.',
   'Restaurant Owner — Staff access': 'Invite and manage team members and their Cook, Waiter or Manager roles.',
   'Restaurant Owner — Support inbox': 'Contact the platform administrator and review support conversations.',
-  'Restaurant Guest — Table PIN gate': 'A saved QR link is not enough to order: guests need the current two-hour PIN shared by staff.' ,
-  'Restaurant Guest — QR menu': 'After verifying the table PIN, customers browse the menu, switch language and choose food.',
+  'Restaurant Guest — Table PIN gate': 'Optional gate shown only when the owner enables the shared daily PIN. By default, guests scan an active table QR and order without waiting for a staff PIN.',
+  'Restaurant Guest — QR menu': 'Guests scan an active table QR and browse the menu immediately when PIN protection is off. If enabled, one shared daily PIN protects every table.',
   'Restaurant Guest — Item customization': 'Choose a portion and required or optional add-ons before adding an item to the cart.',
   'Restaurant Guest — Order review': 'Check quantities and prices before submitting. This guide does not submit a live order.',
   'Cook / Kitchen staff': 'Cook-facing kitchen queue. Access is limited to the role assigned by the restaurant owner.',
@@ -143,9 +143,9 @@ async function ownerCapture(browser, viewport, storageState) {
   }
   const tools = [['Menu','Restaurant Owner — Menu'],['Tables & QR','Restaurant Owner — Tables & QR'],['Kitchen & service','Restaurant Owner — Kitchen & service'],['Settings','Restaurant Owner — Settings'],['Reports','Restaurant Owner — Reports'],['Reviews','Restaurant Owner — Reviews'],['Staff access','Restaurant Owner — Staff access'],['Support inbox','Restaurant Owner — Support inbox']]
   for (const pair of tools) {
-    if (mobile) {
-      const toggle = page.locator('.owner-mobile-nav-toggle')
-      if (await toggle.isVisible().catch(() => false)) await toggle.click()
+    if (mobile || pair[0] === 'Support inbox') {
+      const more = page.locator('.owner-mobile-bottom-nav button').filter({ hasText: 'More' }).first()
+      if (await more.isVisible().catch(() => false)) await more.click()
     }
     const button = page.locator('.owner-workspace-sidebar nav button').filter({ hasText: pair[0] }).first()
     if (!(await button.count())) {
@@ -161,8 +161,7 @@ async function ownerCapture(browser, viewport, storageState) {
 async function guestCapture(browser, viewport) {
   const mobile = viewport.width < 500
   const vp = mobile ? 'Mobile 390×844' : 'Desktop 1440×900'
-  // Open or rotate a PIN using a preview-only waiter session. The PIN is never
-  // placed in the QR URL or returned by the public menu endpoint.
+  // Open a session only when needed. A table PIN is optional and disabled by default.
   const staffContext = await browser.newContext({ baseURL })
   const staffPage = await staffContext.newPage()
   await staffPage.goto(baseURL + '/', { waitUntil: 'domcontentloaded' }).catch(() => {})
@@ -175,42 +174,84 @@ async function guestCapture(browser, viewport) {
     return { ok: response.ok, status: response.status, body: await response.json().catch(() => ({})) }
   }).catch(error => ({ ok: false, status: 0, error: String(error) }))
   let guestPin = ''
-  let pinSetupError = 'owner_login_failed:' + JSON.stringify(staffLogin)
+  let pinRequired = false
+  let pinSetupError = ''
+  let tableId = ''
+  let sessionId = ''
   if (staffLogin.ok) {
     const tableResult = await staffPage.evaluate(async () => {
       const response = await fetch('/api/restaurant/platform-demo-restaurant/tables', { credentials: 'same-origin' })
       return response.ok ? response.json() : null
     }).catch(() => null)
     const table = tableResult?.tables?.find(entry => entry.table_number === 1)
-    if (!table) pinSetupError = 'table_lookup_failed:' + JSON.stringify(tableResult)
-    if (table) {
-      const sessionResult = await staffPage.evaluate(async table => {
-        const path = table.session_id
-          ? '/api/restaurant/platform-demo-restaurant/tables/' + table.id + '/sessions/' + table.session_id + '/pin'
-          : '/api/restaurant/platform-demo-restaurant/tables/' + table.id + '/sessions'
-        const response = await fetch(path, {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(table.session_id ? {} : { guest_count: 2 }),
-        })
-        return { ok: response.ok, body: await response.json().catch(() => ({})) }
-      }, table).catch(() => null)
-      if (sessionResult?.ok) guestPin = sessionResult.body.session?.guest_pin || ''
-      else pinSetupError = 'pin_create_or_rotate_failed:' + JSON.stringify(sessionResult)
+    if (!table) {
+      pinSetupError = 'table_lookup_failed:' + JSON.stringify(tableResult)
+    } else {
+      tableId = table.id
+      sessionId = table.session_id || ''
+      if (!sessionId) {
+        const opened = await staffPage.evaluate(async id => {
+          const response = await fetch('/api/restaurant/platform-demo-restaurant/tables/' + id + '/sessions', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ guest_count: 2 }),
+          })
+          return { ok: response.ok, body: await response.json().catch(() => ({})) }
+        }, tableId).catch(error => ({ ok: false, error: String(error) }))
+        if (opened?.ok) sessionId = opened.body.session?.id || ''
+        else pinSetupError = 'session_open_failed:' + JSON.stringify(opened)
+      }
+      if (sessionId) {
+        const menuState = await staffPage.evaluate(async qrToken => {
+          const response = await fetch('/api/restaurant/platform-demo-restaurant/guest/' + qrToken + '/menu', { credentials: 'same-origin' })
+          return response.ok ? response.json() : null
+        }, token).catch(() => null)
+        if (!menuState) {
+          pinSetupError = 'guest_menu_lookup_failed'
+        } else {
+          pinRequired = menuState.restaurant?.shared_table_pin_enabled === true
+          if (pinRequired) {
+            const pinResult = await staffPage.evaluate(async ({ id, sid }) => {
+              const response = await fetch('/api/restaurant/platform-demo-restaurant/tables/' + id + '/sessions/' + sid + '/pin', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({}),
+              })
+              return { ok: response.ok, body: await response.json().catch(() => ({})) }
+            }, { id: tableId, sid: sessionId }).catch(error => ({ ok: false, error: String(error) }))
+            if (pinResult?.ok) guestPin = pinResult.body.session?.guest_pin || ''
+            if (!guestPin) pinSetupError = 'shared_daily_pin_unavailable:' + JSON.stringify(pinResult)
+          }
+        }
+      } else if (!pinSetupError) {
+        pinSetupError = 'active_table_session_unavailable'
+      }
     }
+  } else {
+    pinSetupError = 'owner_login_failed:' + JSON.stringify(staffLogin)
   }
   await staffContext.close()
-  if (!guestPin) throw new Error('Could not create or rotate a preview table PIN for the guest walkthrough: ' + pinSetupError)
+  if (!staffLogin.ok || !tableId || !sessionId || (pinRequired && !guestPin)) {
+    throw new Error('Could not prepare the preview guest walkthrough: ' + (pinSetupError || 'guest session setup failed'))
+  }
+
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile })
   const page = await context.newPage()
   await page.goto(baseURL + '/r/platform-demo-restaurant/' + token, { waitUntil: 'domcontentloaded' }).catch(() => {})
   await settle(page)
   if (await page.locator('.guest-item').count()) {
-    if (await page.locator('.guest-pin-card').count()) await savePage(page, 'Restaurant Guest — Table PIN gate', 'Restaurant Guest', vp)
-    if (guestPin) {
-      await page.getByLabel('6-digit table PIN').fill(guestPin)
-      await page.getByRole('button', { name: 'Verify PIN' }).click()
-      await page.getByText('Table verified').waitFor({ state: 'visible', timeout: 10000 })
+    const pinGateVisible = await page.locator('.guest-pin-card').count() > 0
+    if (pinGateVisible) {
+      await savePage(page, 'Restaurant Guest — Table PIN gate', 'Restaurant Guest', vp)
+      if (guestPin) {
+        await page.getByLabel('6-digit table PIN').fill(guestPin)
+        await page.getByRole('button', { name: 'Verify PIN' }).click()
+        await page.getByText('Table verified').waitFor({ state: 'visible', timeout: 10000 })
+      } else {
+        throw new Error('Shared daily PIN is enabled but the preview guest PIN gate could not be verified.')
+      }
+    } else {
+      addScreen('Restaurant Guest — Table PIN gate', 'Restaurant Guest', vp, '', 'not-available', 'Table PIN is disabled by default. Guests can order immediately after scanning an active table QR. Enable the shared daily PIN in owner settings to require one rotating PIN across tables.')
     }
     await savePage(page, 'Restaurant Guest — QR menu', 'Restaurant Guest', vp)
     const dosa = page.locator('.guest-item').filter({ hasText: 'Masala Dosa' }).first()
@@ -231,6 +272,7 @@ async function guestCapture(browser, viewport) {
     }
   } else {
     await savePage(page, 'Restaurant Guest — QR menu unavailable', 'Restaurant Guest', vp)
+    addScreen('Restaurant Guest — Table PIN gate', 'Restaurant Guest', vp, '', 'not-available', 'The public demo QR menu did not return its expected menu data.')
     addScreen('Restaurant Guest — Item customization', 'Restaurant Guest', vp, '', 'not-available', 'The public demo QR menu did not return its expected menu data.')
     addScreen('Restaurant Guest — Order review', 'Restaurant Guest', vp, '', 'not-available', 'The public demo QR menu did not return its expected menu data.')
   }
@@ -286,7 +328,7 @@ for (const item of screens) {
   const image = data ? '<img src="' + data + '" alt="' + esc(item.title) + ' screenshot">' : '<div class="blocked"><b>' + (item.status === 'login-required' ? 'Sign-in required to capture this screen' : 'Screen not captured') + '</b><p>' + esc(item.reason) + '</p></div>'
   pages.push('<section class="sheet"><header><div class="eyebrow">' + esc(item.group) + ' · ' + esc(item.viewport) + '</div><h1>' + esc(item.title.replace(/^.* — /,'')) + '</h1><p>' + esc(item.note) + '</p></header>' + image + '<footer>Platform Core · Generated ' + esc(new Date().toLocaleString('en-IN')) + '</footer></section>')
 }
-const intro = '<section class="sheet cover"><div class="eyebrow">PLATFORM CORE · PRODUCT WALKTHROUGH</div><h1>Admin & Restaurant App Guide</h1><p class="lead">Desktop and mobile screen reference with explanations and practical operating guidance.</p><div class="summary"><div><b>' + captured.length + '</b><span>screens captured</span></div><div><b>' + pending.length + '</b><span>screens requiring access or unavailable</span></div><div><b>2</b><span>viewport sizes</span></div></div><h2>How to use this guide</h2><ul><li>Each section identifies the app area and whether the screenshot is desktop or mobile.</li><li>Read the short explanation above each screenshot before using that screen.</li><li>Use the mobile view for phone workflows and desktop view for wider dashboard layouts.</li><li>Protected Super Admin, Owner and Staff pages require authenticated QA sessions. Inaccessible screens are clearly marked, not falsely shown as captured.</li><li>Guide generation provisions or reuses Demo Bistro only in the isolated preview database so protected role screens can be captured. It never submits a guest order, closes a session or moves real money. Guest customisation and order review use a local cart only.</li></ul><h2>Operating guidelines</h2><ul><li><b>Super Admin:</b> manages restaurant workspaces, owner access, subscriptions, updates, platform communications and audit/recovery tools.</li><li><b>Restaurant Owner:</b> manages menu, portions, add-ons, table QR codes, kitchen/service workflows, settings, reports, reviews and staff permissions. The settings include GSTIN and optional FSSAI business identity.</li><li><b>Cook:</b> uses the kitchen queue. <b>Waiter:</b> uses the service board and permitted table actions. Never share owner or Super Admin credentials with staff.</li><li><b>Guest:</b> scans the table QR, enters the current PIN shared by staff, chooses items and options, then reviews the cart before placing an order. The PIN expires after two hours and is invalidated when the session closes or staff rotates it.</li><li>Do not treat screenshots as proof that a feature is configured or that a transaction completed. Verify permissions, totals, tax settings and printer setup in a controlled test tenant before launch.</li></ul><p class="fine">Generated from ' + esc(baseURL) + '. This is a visual reference, not a substitute for role-based acceptance testing or a production readiness audit.</p><footer>Platform Core · Screenshot guide</footer></section>'
+const intro = '<section class="sheet cover"><div class="eyebrow">PLATFORM CORE · PRODUCT WALKTHROUGH</div><h1>Admin & Restaurant App Guide</h1><p class="lead">Desktop and mobile screen reference with explanations and practical operating guidance.</p><div class="summary"><div><b>' + captured.length + '</b><span>screens captured</span></div><div><b>' + pending.length + '</b><span>screens requiring access or unavailable</span></div><div><b>2</b><span>viewport sizes</span></div></div><h2>How to use this guide</h2><ul><li>Each section identifies the app area and whether the screenshot is desktop or mobile.</li><li>Read the short explanation above each screenshot before using that screen.</li><li>Use the mobile view for phone workflows and desktop view for wider dashboard layouts.</li><li>Protected Super Admin, Owner and Staff pages require authenticated QA sessions. Inaccessible screens are clearly marked, not falsely shown as captured.</li><li>Guide generation provisions or reuses Demo Bistro only in the isolated preview database so protected role screens can be captured. It never submits a guest order, closes a session or moves real money. Guest customisation and order review use a local cart only.</li></ul><h2>Operating guidelines</h2><ul><li><b>Super Admin:</b> manages restaurant workspaces, owner access, subscriptions, updates, platform communications and audit/recovery tools.</li><li><b>Restaurant Owner:</b> manages menu, portions, add-ons, table QR codes, kitchen/service workflows, settings, reports, reviews and staff permissions. The settings include GSTIN and optional FSSAI business identity.</li><li><b>Cook:</b> uses the kitchen queue. <b>Waiter:</b> uses the service board and permitted table actions. Never share owner or Super Admin credentials with staff.</li><li><b>Guest:</b> scans an active table QR and can order immediately by default. If the owner enables PIN protection, every table uses the same shared daily PIN, which rotates at midnight. The PIN is never embedded in the QR URL.</li><li>Do not treat screenshots as proof that a feature is configured or that a transaction completed. Verify permissions, totals, tax settings and printer setup in a controlled test tenant before launch.</li></ul><p class="fine">Generated from ' + esc(baseURL) + '. This is a visual reference, not a substitute for role-based acceptance testing or a production readiness audit.</p><footer>Platform Core · Screenshot guide</footer></section>'
 const css = '@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#18212f;margin:0}.sheet{page-break-after:always;break-after:page;height:190mm;display:flex;flex-direction:column;overflow:hidden}.sheet:last-child{page-break-after:auto;break-after:auto}header{padding:0 0 5mm;border-bottom:1px solid #d8dee8;margin-bottom:4mm}.eyebrow{font-size:9pt;letter-spacing:1.2px;color:#52637a;font-weight:bold;text-transform:uppercase}h1{font-size:22pt;margin:2mm 0}header p{font-size:10pt;color:#43536a;margin:0;max-width:95%}img{display:block;max-width:100%;max-height:147mm;object-fit:contain;object-position:top center;margin:0 auto}.blocked{border:1px solid #d6a34a;background:#fff9eb;border-radius:8px;padding:12mm;margin:12mm 4mm}.blocked p{font-size:10pt;line-height:1.5}.cover{padding:12mm 14mm}.cover h1{font-size:34pt;margin:8mm 0 3mm}.lead{font-size:16pt;color:#46566c}.summary{display:flex;gap:12mm;margin:8mm 0}.summary div{display:flex;flex-direction:column}.summary b{font-size:24pt}.summary span{font-size:9pt;color:#56667b}.cover h2{font-size:14pt;margin:6mm 0 2mm}.cover ul{margin:0;padding-left:6mm}.cover li{font-size:9.5pt;line-height:1.45;margin:1.2mm 0}.fine{font-size:8pt;color:#66758a;margin-top:4mm}footer{margin-top:auto;border-top:1px solid #e0e5ec;padding-top:2mm;color:#778398;font-size:7.5pt}'
 const html = '<!doctype html><html><head><meta charset="utf-8"><title>Platform Core Admin & Restaurant App Guide</title><style>' + css + '</style></head><body>' + intro + pages.join('') + '</body></html>'
 await writeFile(path.join(outputDir, 'index.html'), html)

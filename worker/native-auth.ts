@@ -74,7 +74,7 @@ function sameSecret(a: string, b: string): boolean {
   return difference === 0
 }
 
-async function consumeRateLimit(env: Env, key: string): Promise<boolean> {
+async function consumeRateLimit(env: Env, key: string, limit = LOGIN_LIMIT): Promise<boolean> {
   const bucket = await sha256Hex(key)
   const now = new Date().toISOString()
   const result = await env.DB.prepare(
@@ -90,7 +90,7 @@ async function consumeRateLimit(env: Env, key: string): Promise<boolean> {
          ELSE NULL END,
        updated_at=excluded.updated_at
      RETURNING attempt_count,blocked_until`,
-  ).bind(bucket, now, now, LOGIN_LIMIT - 1).first<{ attempt_count: number; blocked_until: string | null }>()
+  ).bind(bucket, now, now, limit - 1).first<{ attempt_count: number; blocked_until: string | null }>()
   return !result?.blocked_until || result.blocked_until <= now
 }
 
@@ -256,7 +256,9 @@ async function login(request: Request, env: Env): Promise<Response> {
   }
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
   const rateEnv = loginId.toLowerCase().startsWith('demo.') && env.DEMO_DB ? { ...env, DB: env.DEMO_DB } : env
-  if (!await consumeRateLimit(rateEnv, `login:${loginId.toLowerCase()}:${ip}`)) return json(429, { error: 'too_many_attempts' })
+  const configuredPreviewLimit = env.ENVIRONMENT === 'preview' ? Number(env.AUTH_LOGIN_TEST_LIMIT || LOGIN_LIMIT) : LOGIN_LIMIT
+  const loginLimit = Number.isFinite(configuredPreviewLimit) ? Math.min(100, Math.max(LOGIN_LIMIT, Math.floor(configuredPreviewLimit))) : LOGIN_LIMIT
+  if (!await consumeRateLimit(rateEnv, `login:${loginId.toLowerCase()}:${ip}`, loginLimit)) return json(429, { error: 'too_many_attempts' })
   let authEnv = env
   let user = await env.DB.prepare(
     `SELECT pu.id,pu.email,c.login_id,c.password_hash,c.credential_status,c.totp_secret_ciphertext,c.totp_enabled,

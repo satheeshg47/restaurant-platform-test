@@ -12,6 +12,7 @@ export default function RestaurantSettings({initialSlug=''}:{initialSlug?:string
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const [notice,setNotice]=useState('')
+ const [dailySharedPin,setDailySharedPin]=useState<string|null>(null)
  const request=useCallback(async(path:string,init?:RequestInit)=>{
   const response=await apiFetch(`${API_BASE}/restaurant/${encodeURIComponent(slug.trim().toLowerCase())}${path}`,{...init,credentials:'same-origin',headers:{Accept:'application/json',...(init?.body?{'Content-Type':'application/json'}:{}),...init?.headers},cache:'no-store'})
   const payload=await response.json().catch(()=>({}))
@@ -21,17 +22,17 @@ export default function RestaurantSettings({initialSlug=''}:{initialSlug?:string
  async function load(){
   if(!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug.trim().toLowerCase())){setError('Enter a valid restaurant slug.');return}
   setBusy(true);setError('');setNotice('')
-  try{const result=await request('/settings');setSettings({...empty,...result.settings});setLoaded(true)}
+  try{const result=await request('/settings');setSettings({...empty,...result.settings});setDailySharedPin(result.daily_shared_table_pin||null);setLoaded(true)}
   catch(e){setLoaded(false);setError(e instanceof Error?e.message:'Could not load settings')}
   finally{setBusy(false)}
  }
- useEffect(()=>{setLoaded(false);setSettings(empty)},[slug])
+ useEffect(()=>{setLoaded(false);setSettings(empty);setDailySharedPin(null)},[slug])
  useEffect(()=>{if(initialSlug) void load()},[initialSlug])
  async function save(){
   const tax=Number(settings.tax_rate),gst=Number(settings.gst_rate)
   if(!settings.display_name.trim()||settings.display_name.trim().length>160||!Number.isFinite(tax)||tax<0||tax>100||!Number.isFinite(gst)||gst<0||gst>100){setError('Check the restaurant name and tax rates (0–100%).');return}
   setBusy(true);setError('');setNotice('')
-  try{const result=await request('/settings',{method:'PATCH',body:JSON.stringify({...settings,tax_rate:tax,gst_rate:gst})});setSettings({...empty,...result.settings});setNotice('Restaurant settings saved.')}
+  try{const result=await request('/settings',{method:'PATCH',body:JSON.stringify({...settings,tax_rate:tax,gst_rate:gst})});setSettings({...empty,...result.settings});setDailySharedPin(result.daily_shared_table_pin||null);setNotice('Restaurant settings saved.')}
   catch(e){setError(e instanceof Error?e.message:'Could not save settings')}
   finally{setBusy(false)}
  }
@@ -48,7 +49,7 @@ export default function RestaurantSettings({initialSlug=''}:{initialSlug?:string
     <label>Default menu language<select value={settings.default_language} onChange={e=>setSettings({...settings,default_language:e.target.value as SettingsData['default_language']})}><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada</option></select></label>
    </div>
    <div className="restaurant-settings-section"><h3>Order availability</h3><label className="restaurant-settings-toggle"><input type="checkbox" checked={settings.accepting_orders} onChange={e=>setSettings({...settings,accepting_orders:e.target.checked})}/><span><b>Accept new orders</b><small>Turn this off to temporarily pause QR ordering.</small></span></label></div>
-   <div className="restaurant-settings-section"><h3>Guest table PIN</h3><label className="restaurant-settings-toggle"><input type="checkbox" checked={Boolean(settings.shared_table_pin_enabled)} onChange={e=>setSettings({...settings,shared_table_pin_enabled:e.target.checked})}/><span><b>Use one shared daily PIN for all tables</b><small>Off by default. When enabled, all tables use the same six-digit PIN for the restaurant business day; it rotates automatically at midnight Asia/Kolkata. Turning this off restores individual table PINs.</small></span></label><p className="restaurant-settings-note">The shared PIN is derived from the server-side authentication secret and is never stored in plain text. QR tokens and open-session checks remain mandatory.</p></div>
+   <div className="restaurant-settings-section"><h3>Guest table PIN</h3><label className="restaurant-settings-toggle"><input type="checkbox" checked={Boolean(settings.shared_table_pin_enabled)} onChange={e=>{setSettings({...settings,shared_table_pin_enabled:e.target.checked});if(!e.target.checked)setDailySharedPin(null)}}/><span><b>Require one shared daily PIN for all tables</b><small>Off by default. When off, guests can order immediately after scanning an active table QR code. When enabled, one six-digit PIN protects every table and rotates automatically at midnight Asia/Kolkata.</small></span></label>{settings.shared_table_pin_enabled&&<div className="restaurant-settings-note" role="status"><b>Today's shared PIN</b><strong className="restaurant-shared-daily-pin">{dailySharedPin||'Save settings to generate today’s PIN'}</strong><span>Same PIN across all tables · rotates at midnight Asia/Kolkata</span></div>}<p className="restaurant-settings-note">When enabled, the PIN is derived server-side and never stored in plain text. The unique QR token and active table session are still required; disabling PIN protection never disables those checks.</p></div>
    <div className="restaurant-settings-section"><h3>Tax calculation</h3><label>Tax mode<select value={settings.tax_mode} onChange={e=>setSettings({...settings,tax_mode:e.target.value as SettingsData['tax_mode']})}><option value="none">No tax</option><option value="single">Single tax rate</option><option value="gst">GST rate</option></select></label>
     {settings.tax_mode==='single'&&<label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={settings.tax_rate} onChange={e=>setSettings({...settings,tax_rate:e.target.value})}/></label>}
     {settings.tax_mode==='gst'&&<label>GST rate (%)<input type="number" min="0" max="100" step="0.01" value={settings.gst_rate} onChange={e=>setSettings({...settings,gst_rate:e.target.value})}/></label>}
