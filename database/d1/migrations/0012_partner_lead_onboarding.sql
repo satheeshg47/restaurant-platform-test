@@ -13,6 +13,7 @@ CREATE TABLE partner_leads (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE UNIQUE INDEX partner_leads_instagram_unique ON partner_leads(lower(instagram_handle)) WHERE instagram_handle IS NOT NULL AND instagram_handle<>'';
+CREATE UNIQUE INDEX partner_leads_source_ref_unique ON partner_leads(outreach_channel,source_ref) WHERE source_ref IS NOT NULL AND source_ref<>'';
 CREATE INDEX partner_leads_status_created ON partner_leads(status,created_at DESC);
 CREATE TABLE partner_onboarding_invites (
   id TEXT PRIMARY KEY,
