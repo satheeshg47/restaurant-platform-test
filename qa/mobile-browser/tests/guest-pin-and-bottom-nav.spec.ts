@@ -67,6 +67,21 @@ test('owner quick access is exactly five visible, non-overlapping items on mobil
   await page.route('**/api/owner/communications**', route => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ conversations: [], announcements: [], groups: [] }),
   }))
+  let savedSettings: Record<string, unknown> | null = null
+  await page.route('**/api/restaurant/demo-bistro/settings', async route => {
+    if (route.request().method() === 'PATCH') {
+      savedSettings = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        settings: { ...(savedSettings || {}), display_name: 'Demo Bistro', shared_table_pin_enabled: true },
+        daily_shared_table_pin: '123456',
+      }) })
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      settings: { display_name: 'Demo Bistro', currency_code: 'INR', timezone: 'Asia/Kolkata', default_language: 'en', tax_mode: 'none', tax_rate: 0, gst_rate: 5, tax_inclusive: false, accepting_orders: true, invoice_prefix: 'INV', shared_table_pin_enabled: false },
+      daily_shared_table_pin: null,
+    }) })
+  })
 
   await page.goto('/owner')
   await page.getByRole('button', { name: 'Open restaurant workspace' }).click()
@@ -114,4 +129,14 @@ test('owner quick access is exactly five visible, non-overlapping items on mobil
     const scrimZ = Number(await scrim.evaluate(node => getComputedStyle(node).zIndex))
     expect(navZ).toBeGreaterThan(scrimZ)
   }
+
+  await page.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Restaurant settings' })).toBeVisible()
+  const sharedPinToggle = page.getByRole('checkbox', { name: /Require one shared daily PIN for all tables/ })
+  await expect(sharedPinToggle).not.toBeChecked()
+  await sharedPinToggle.check()
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.locator('.restaurant-shared-daily-pin')).toHaveText('123456')
+  expect(savedSettings?.shared_table_pin_enabled).toBe(true)
+  await expect(page.getByText(/Same PIN across all tables.*rotates at midnight Asia\/Kolkata/)).toBeVisible()
 })
