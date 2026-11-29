@@ -115,7 +115,7 @@ test('owner quick access is exactly five visible, non-overlapping items on mobil
   expect(await nav.evaluate(node => getComputedStyle(node).position)).toBe('fixed')
   const navRect = await nav.boundingBox()
   expect(navRect).not.toBeNull()
-  expect(navRect!.bottom).toBeGreaterThanOrEqual((page.viewportSize()?.height || 0) - 1)
+  expect(navRect!.y + navRect!.height).toBeGreaterThanOrEqual((page.viewportSize()?.height || 0) - 1)
 
   await buttons.nth(4).click()
   await expect(page.getByRole('button', { name: 'Support inbox' })).toBeVisible()
