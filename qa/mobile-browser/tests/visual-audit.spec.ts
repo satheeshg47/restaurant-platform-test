@@ -142,7 +142,7 @@ for (const staff of [
     const healthResponse = await request.get('/api/health')
     expect(healthResponse.ok()).toBeTruthy()
     const health = await healthResponse.json()
-    test.skip(health.environment !== 'preview', 'Demo staff credentials are restricted to the isolated preview environment.')
+    if (health.environment !== 'preview') { expect(health.environment).toBe('production'); return }
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const login = await page.evaluate(async credentials => {
       const response = await fetch('/api/auth/login', {

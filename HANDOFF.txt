@@ -1,71 +1,72 @@
 RESTAURANT PLATFORM — LIVING HANDOFF
-Last updated: 2026-11-28 18:55 IST (Asia/Kolkata)
+Last updated: 2026-11-29 22:10 IST (Asia/Kolkata)
 Repository: satheeshg47/restaurant-platform-test
 Default branch: main
-Active branch / PR: main; PR #120 is MERGED (no active PR)
-Latest application/release commit on main: 64d11078376b7a51f987d1eefef15e616e2b0c6c
-PR #120 head commit: ce38b19a2c92d031250f06c183cf199571571954
-PR #120 merge commit: 64d11078376b7a51f987d1eefef15e616e2b0c6c
-HANDOFF file creation commit: 2097e5578e6569867c0c8210a5b5fafb6c5ade95 (a subsequent documentation-only commit; consult the main branch ref for the current HEAD after later HANDOFF revisions)
-PR URL: https://github.com/satheeshg47/restaurant-platform-test/pull/120
+Active PR: #122 — https://github.com/satheeshg47/restaurant-platform-test/pull/122
+PR branch: fix/qa-guide-rate-limit-reset
+PR base: main @ 8384b23f3b7e7de0ff30b3590daac42cc50bf4f3
+PR head verified: cab6aa1f767a7d513dfcf3b2936e55453f758314
+PR #121 is merged at 8384b23f3b7e7de0ff30b3590daac42cc50bf4f3.
 
-VERIFICATION
-- PR build/API/migration run #46094743513: SUCCESS
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46094743513
-  API tests, local D1 migrations, PostgreSQL migration validation, frontend build and Worker bundle completed successfully.
-- PR protected mobile/desktop QA run #46094743515: SUCCESS
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46094743515
-  36 passed, 0 failed, 0 skipped. Mobile 390x844: 18 passed. Desktop 1440x900: 18 passed.
-  QA used disposable isolated local D1 and preview environment; no production/demo D1 reset.
-- PR QA artifact #15243321726 (screenshots, Playwright report, PDF walkthrough):
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46094743515/artifacts/15243321726
-  PDF guide generated; 54 screens captured, 0 login-required/unavailable.
-- Post-merge build run #46149036957: SUCCESS
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46149036957
-- Post-merge full browser QA run #46149163139:
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46149163139
-  24 passed, 12 skipped. The 12 skips are production-environment-gated Demo Bistro/staff-only and cook/waiter visual checks; this is distinct from the PR's isolated full QA run, which had 0 skips.
-  Post-merge screenshot/PDF/HTML artifact #15264838485:
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46149163139/artifacts/15264838485
-- Live deployment smoke run #46149151967: SUCCESS
-  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46149151967
-  Verified production /api/health HTTP 200 (health=ok), /api/ready HTTP 200 (ready; schema=complete; latest migration=0010_table_guest_pin_and_fssai.sql), and /api/auth/session native-auth response (encryption_ready=true). Session unauthenticated and bootstrap_available=false at verification time.
+LATEST VERIFICATION ON EXACT PR HEAD cab6aa1f767a7d513dfcf3b2936e55453f758314
+- Build and test run #633: SUCCESS.
+  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46284416654
+  API tests passed; D1 local migrations applied; PostgreSQL migration chain validated at 15; frontend production build and Wrangler Worker dry-run bundle succeeded.
+- Demo Bistro authenticated browser QA run #152: SUCCESS.
+  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46284416646
+  Playwright 36 passed, 0 failed, 0 skipped. Mobile 390x844: 18 passed. Desktop 1440x900: 18 passed.
+  The job explicitly asserted skipped=0 and failed=0. QA artifact #15319866655 (54 screenshots; PDF walkthrough; 0 login-required/unavailable):
+  https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46284416646/artifacts/15319866655
+- Both runs are attached to exact head cab6aa1f767a7d513dfcf3b2936e55453f758314. Workflow job IDs: build 141413668305; browser QA 141413668495.
+- QA used disposable local databases restaurant-platform-qa-app and restaurant-platform-qa-demo (IDs 00000000-0000-0000-0000-000000000001 / ...0002). The only DELETE operations were local-only auth-throttle cleanup after test completion. No remote database was accessed by these cleanup commands.
+- Build workflow dry-run confirmed Worker bindings DB -> restaurant-platform and DEMO_DB -> restaurant-platform-preview, with ENVIRONMENT=production; no deploy occurred in the build job.
 
-WORKER / DEPLOYMENT
+PR #122 RELEASE SCOPE
+- Owner navigation Menu / Tables / Kitchen / Reports / More; Support is in More.
+- Add Table form collapsed by default; waiter priority queues and compact PIN/Bill/Pay/Close actions.
+- Reports date presets/custom range and responsive 30-day sales chart.
+- Thermal receipt Item / Qty / Price / Amount layout, GST breakdown, round-off and Grand Total; existing tax/payment calculations preserved.
+- Optional tenant-wide shared daily six-digit table PIN, disabled by default; HMAC-SHA256 derived using AUTH_ENCRYPTION_KEY and Asia/Kolkata business date; no plaintext PIN storage. Existing per-session PIN remains default.
+- Additive D1 migration 0011_shared_daily_table_pin.sql and PostgreSQL migration 0015_shared_daily_table_pin.sql.
+- Strict production DB / DEMO_DB separation remains; Preview and local QA use their own distinct DB pairs. demo.admin remains preview-only.
+
+PRODUCTION SAFETY / MIGRATION STATUS
 - Production Worker: https://restaurant-platform-test.iamsatheeshgkotegar.workers.dev
-- Latest known preview Worker: https://fix-thermal-bill-print-isolated-qa-restaurant-platform-test.workers.dev
-- Cloudflare latest production deployment record: a0f7e68d-48aa-4274-a17e-5a0ed7536377
-- Active Worker version: 642e81c5-c2a9-406b-84b5-ab2a447d4a5b (version #116, 100% traffic), created 2026-11-28 13:20:24 UTC; Worker ENVIRONMENT binding is production.
-- Main release commit timestamp is 2026-11-28 13:19:24 UTC; live-smoke run #95 for that exact SHA passed at 13:20:44 UTC. The Cloudflare version record itself does not include a Git SHA annotation.
-- Production Worker bindings include DB and DEMO_DB D1, ASSETS and configured auth/email secrets. Secret values are not recorded here.
+- Last previously recorded deployment: 0a7fcc6d-5ee0-44cb-b24f-c50a4f6cc605; active version 96a6d833-2920-486a-8295-db5234b68d2b (#119). This is pre-PR-122 and must be rechecked after merge/deploy.
+- Production DB binding UUID ed0a6041-9235-495d-8106-a6c642a41c2c; DEMO_DB UUID 98846bad-cd3e-4770-8bee-2076774885e6. Keep these separate.
+- Before migration snapshot: DB 1 restaurant profile, 0 tables, 0 sessions; DEMO_DB 1 restaurant profile, 10 tables, 369 sessions. Both migration ledgers were recorded as stopping before 0011_shared_daily_table_pin.sql at that snapshot.
+- Time Travel bookmarks before the schema change: DB 000000ac-00000000-00005132-9c178c6a4128469df9c8007c71735fcf; DEMO_DB 0000008c-00000000-00005132-8734b6b4966af9d9461a0570e47b01aa.
+- Apply only additive migration 0011 to DB and DEMO_DB independently through the approved deployment workflow; verify row counts/data preserved. Never reset, wipe or merge the databases. Never upgrade Cloudflare plan.
+- Existing Demo Bistro DEMO_DB has a historical migration 0010_account_recovery_and_owner_transfer.sql not found in the repository migration folder. Do not assume it exists in a fresh DB; recover its source before relying on those extra tables.
+- Never weaken authentication, tenant/role guards, or production demo.admin rejection. Never place secret values in Git or this file.
+- Production admin bootstrap was previously reported bootstrap_available=false; resolve supported initial provisioning before onboarding real restaurants.
 
-PRODUCTION D1 MIGRATIONS (READ-ONLY VERIFIED)
-- DB / restaurant-platform (UUID ed0a6041-9235-495d-8106-a6c642a41c2c): migrations 0001 through 0010_table_guest_pin_and_fssai.sql present. Migration 0010 applied 2026-11-28 00:46:04.
-- DEMO_DB / restaurant-platform-preview (UUID 98846bad-cd3e-4770-8bee-2076774885e6): migrations through 0010_table_guest_pin_and_fssai.sql present. Migration 0010 applied 2026-11-28 00:46:07; prior 0010_account_recovery_and_owner_transfer.sql also present from its own history.
-- Migration verification queries were SELECT-only; rows_written=0. No production or Demo Bistro data reset performed.
-- No paid Cloudflare plan upgrade performed. No quota-bypassing writes were used.
+POST-MERGE VERIFICATION REQUIRED
+- Inspect the actual main-branch deployment workflow and its run. Verify production /api/health and /api/ready return HTTP 200 and readiness reports migration 0011.
+- Record resulting main merge commit, Cloudflare deployment ID, active Worker version and health/readiness results here.
+- Inspect post-deploy production Demo Bistro role smoke workflow, if triggered. Do not claim live role sign-in passed until its result is observed.
+- Keep the production DB and existing Demo Bistro DEMO_DB intact; confirm data counts after additive migrations.
 
-SAFETY / AUTH
-- PR #120 QA reset runs only against a disposable local D1 under ENVIRONMENT=preview.
-- Production demo.* guard must remain blocked outside preview; do not weaken it.
-- Do not reset existing Demo Bistro data.
-- Keep all secret values out of Git and this file.
-
-REMAINING TRANSFER CHECKLIST
-[ ] Confirm destination GitHub account and transfer repository ownership/access; preserve Actions settings, workflows, issues, and branch refs.
-[ ] Transfer/confirm Cloudflare account ownership and access.
-[ ] Transfer D1 databases restaurant-platform and restaurant-platform-preview; preserve data and verify DB bindings after transfer.
+ACCOUNT TRANSFER CHECKLIST — satheeshg047-hub
+[ ] Confirm destination GitHub account access/ownership and transfer repository while preserving branch refs, PR history, Actions workflows/secrets/settings, issues and environments.
+[ ] Confirm destination Cloudflare account access and ownership.
+[ ] Transfer/confirm both D1 databases and preserve their data; verify DB and DEMO_DB remain distinct after transfer.
 [ ] Transfer Worker restaurant-platform-test and production route/domain configuration.
-[ ] Recreate DB and DEMO_DB bindings against the transferred database UUIDs.
-[ ] Recreate secrets securely in the destination account: AUTH_ENCRYPTION_KEY, PLATFORM_ADMIN_SUBJECT, EMAIL_BRIDGE_SECRET, EMAIL_BRIDGE_URL (and any currently configured secrets); never copy secret values into Git/HANDOFF.
-[ ] Verify any native-auth initial admin provisioning path; current live smoke reports authenticated=false, encryption_ready=true, bootstrap_available=false.
-[ ] After transfer, run /api/health, /api/ready, /api/auth/session and safe public/live smoke checks; verify production and Demo Bistro data remain intact.
-[ ] Confirm the final Worker deployment is on the transferred account and serves the expected main commit.
+[ ] Recreate DB and DEMO_DB bindings against the correct transferred database UUIDs.
+[ ] Recreate secrets securely in destination account (AUTH_ENCRYPTION_KEY, PLATFORM_ADMIN_SUBJECT, EMAIL_BRIDGE_SECRET, EMAIL_BRIDGE_URL and any other configured secrets); never copy secret values into Git.
+[ ] Confirm supported initial production admin provisioning; current known state was bootstrap_available=false.
+[ ] Run /api/health, /api/ready, /api/auth/session and safe role smoke after transfer; verify data preservation and demo.admin rejection.
+[ ] Confirm final Worker deployment/version and production routing in destination account.
 
-REMAINING BLOCKERS
-- PR #120 verification, merge, production health/readiness/auth smoke and migration checks are complete.
-- Account transfer is pending.
-- Initial production admin bootstrap is not currently available according to /api/auth/session; resolve/confirm provisioning during transfer before onboarding real restaurants.
+REMAINING PRODUCT QA
+- No 30-user / 30-order burst or production load test has been run; keep load tests isolated to disposable local D1.
+- Physical 58mm and 80mm printer checks remain pending.
+- Add local-D1 coverage for portions, mixed dietary types, add-ons, Kannada item distinctions, stale PIN, repeated cycles, atomic order numbers under bursts, kitchen aggregation, reconnect/chime and error/quota telemetry.
 
-NEXT EXACT ACTION
-Start the account-transfer checklist with destination GitHub account ownership/access and Cloudflare account access; do not alter D1 data or production auth guards during transfer.
+AUTONOMOUS EXECUTION RULES
+- Continue fix -> test -> review -> repeat without routine check-ins.
+- Never upgrade to a paid Cloudflare plan without explicit approval.
+- Never weaken demo.admin preview-only guard or tenant/role authorization.
+- Keep DB strictly separate from DEMO_DB.
+- Never reset or wipe production DB or existing Demo Bistro DEMO_DB.
+- Keep all secret values out of Git, issues, logs and this handoff.

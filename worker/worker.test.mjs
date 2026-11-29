@@ -7,6 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import worker from './index.ts'
 import { handleRestaurantDataExport } from './restaurant-export.ts'
 import { decryptTotpSecret, generateTotpCode, hashPassword } from './native-auth-crypto.ts'
+import { dailySharedGuestPin } from './guest-session-security.ts'
 
 class Statement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = [] }
@@ -83,6 +84,7 @@ beforeEach(() => {
   db.exec(readFileSync('database/d1/migrations/0008_native_auth_foundation.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0009_totp_replay_protection.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0010_table_guest_pin_and_fssai.sql', 'utf8'))
+  db.exec(readFileSync('database/d1/migrations/0011_shared_daily_table_pin.sql', 'utf8'))
   db.exec('CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)')
   db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(
     '0001_platform_core.sql'
@@ -97,6 +99,7 @@ beforeEach(() => {
     '0008_native_auth_foundation.sql',
     '0009_totp_replay_protection.sql',
     '0010_table_guest_pin_and_fssai.sql',
+    '0011_shared_daily_table_pin.sql',
   ]) db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(name)
   tenantId = crypto.randomUUID()
   db.prepare('INSERT INTO tenants(id,name,slug,status) VALUES(?,?,?,?)').run(tenantId, 'Test Restaurant', 'test-restaurant', 'active')
@@ -245,7 +248,7 @@ test('D1 health, readiness and protected Super Admin session work', async () => 
   assert.equal(ready.status, 200)
   const readiness = await ready.json()
   assert.equal(readiness.checks.schema, 'complete')
-  assert.equal(readiness.latest_migration, '0010_table_guest_pin_and_fssai.sql')
+  assert.equal(readiness.latest_migration, '0011_shared_daily_table_pin.sql')
 
   const unauthorized = await call('/admin/session')
   assert.equal(unauthorized.status, 401)
@@ -300,7 +303,7 @@ test('release manifest preflight validates metadata without storing or deploying
   const unsafe=await call('/admin/releases/validate-manifest',{method:'POST',accessToken:adminToken,body:{manifest:{...manifest,version:'1.2.4',files:[{...manifest.files[0],path:'../tenant-data/private.json'}]}}})
   assert.equal(unsafe.status,400)
   assert.equal((await unsafe.json()).errors[0].code,'unsafe_file_path')
-  const future=await call('/admin/releases/validate-manifest',{method:'POST',accessToken:adminToken,body:{manifest:{...manifest,version:'1.2.5',database_migration_version:11}}})
+  const future=await call('/admin/releases/validate-manifest',{method:'POST',accessToken:adminToken,body:{manifest:{...manifest,version:'1.2.5',database_migration_version:16}}})
   assert.equal(future.status,409)
   assert.equal((await future.json()).error,'database_migration_not_available')
   const unauthorized=await call('/admin/releases/validate-manifest',{method:'POST',body:{manifest}})
@@ -702,7 +705,15 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
 
   const settings = await call('/restaurant/green-leaf-kitchen/settings', { accessToken: ownerAccess })
   assert.equal(settings.status, 200)
-  assert.equal((await settings.json()).settings.display_name, 'Green Leaf Kitchen')
+  const initialSettings = (await settings.json()).settings
+  assert.equal(initialSettings.display_name, 'Green Leaf Kitchen')
+  assert.equal(initialSettings.shared_table_pin_enabled, false)
+  const sharedPinEnabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: true } })
+  assert.equal(sharedPinEnabled.status, 200)
+  assert.equal((await sharedPinEnabled.json()).settings.shared_table_pin_enabled, true)
+  const sharedPinDisabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: false } })
+  assert.equal(sharedPinDisabled.status, 200)
+  assert.equal((await sharedPinDisabled.json()).settings.shared_table_pin_enabled, false)
 
   const saved = await call('/restaurant/green-leaf-kitchen/settings', {
     method: 'PATCH', accessToken: ownerAccess,
@@ -1128,4 +1139,12 @@ test('Super Admin can suspend and reactivate a tenant with an audit trail', asyn
   assert.equal(reactivated.status, 200)
   assert.equal((await reactivated.json()).tenant.status, 'active')
   assert.equal(db.prepare("SELECT count(*) AS count FROM platform_audit_events WHERE action='tenant.status_changed' AND resource_id=?").get(tenantId).count, 2)
+})
+
+
+test('daily shared guest PIN is six digits and deterministic for the tenant business date', async () => {
+  const first = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  assert.match(first, /^\d{6}$/)
+  assert.equal(second, first)
 })
