@@ -194,3 +194,7 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Browser QA #148 reached 38 passing checks with 0 skips; the only remaining failure was the waiter action grid. `.restaurant-table-card>div` had higher CSS specificity than `.restaurant-table-quick-actions`, so the grid container was being rendered as flex and the buttons shrank to their text widths. Added a more specific grid rule and a 36px minimum width.
 - Added explicit UI checks for the owner shared-PIN setting being off by default, receipt column headings/footer/Grand Total, and API-level owner enable/disable round-tripping for the shared PIN feature.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Browser QA #149 verified the drawer fix and waiter quick-action targets, but the new owner target audit failed on desktop because it inspected child buttons of the CSS-hidden mobile bottom nav. Child computed display remains `grid` even when the parent is hidden. Updated the audit to include only elements with rendered client rects; this is a test visibility-filter correction, not a UI layout change.

@@ -48,7 +48,7 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   await ownerPage.locator('.restaurant-report-custom').getByRole('button', { name: 'Apply' }).click()
   const ownerAudit = await ownerPage.evaluate(() => {
     const root=document.documentElement
-    const targets=[...document.querySelectorAll<HTMLElement>('.owner-mobile-bottom-nav button,.restaurant-report-preset-row button,.restaurant-table-list-head button')].filter(el=>getComputedStyle(el).display!=='none')
+    const targets=[...document.querySelectorAll<HTMLElement>('.owner-mobile-bottom-nav button,.restaurant-report-preset-row button,.restaurant-table-list-head button')].filter(el=>getClientRects().length>0)
     return {overflow:root.scrollWidth>innerWidth+2,undersized:targets.filter(el=>{const r=el.getBoundingClientRect();return r.width<36||r.height<36}).map(el=>el.innerText)}
   })
   expect(ownerAudit.overflow).toBe(false)
@@ -152,7 +152,7 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(waiterQueueOrder[1]).toBeLessThan(waiterQueueOrder[2])
   const waiterAudit = await waiterPage.evaluate(() => {
     const root=document.documentElement
-    const targets=[...document.querySelectorAll<HTMLElement>('.restaurant-table-quick-actions button')].filter(el=>getComputedStyle(el).display!=='none')
+    const targets=[...document.querySelectorAll<HTMLElement>('.restaurant-table-quick-actions button')].filter(el=>getClientRects().length>0)
     return {overflow:root.scrollWidth>innerWidth+2,undersized:targets.filter(el=>{const r=el.getBoundingClientRect();return r.width<36||r.height<36}).map(el=>el.innerText)}
   })
   expect(waiterAudit.overflow).toBe(false)
