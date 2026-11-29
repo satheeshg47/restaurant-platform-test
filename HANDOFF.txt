@@ -167,3 +167,8 @@ QA COVERAGE AND LIVE READINESS UPDATE — 2026-11-29
 - Added a worker unit test for six-digit deterministic tenant daily shared PIN derivation.
 - Updated main-branch live smoke readiness assertion to expect D1 migration 0011_shared_daily_table_pin.sql.
 - The Playwright workflow still needs to complete on the latest commit; no merge or production deploy until final CI confirms zero failed and zero skipped tests.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Build #625 API tests failed only in the new daily PIN test because the JavaScript regular expression was over-escaped (`/^\\d{6}$/`) and therefore matched a literal backslash rather than six digits. Corrected the regex in the worker test and Playwright test.
+- Refined the owner bottom-nav handlers to close the More drawer after selecting a primary destination; empty waiter queues now collapse to a single compact status line. Added styling for the shared-PIN owner toggle.

@@ -69,8 +69,8 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(sessionTwoResult.status).toBe(201)
   const sessionOne = sessionOneResult.body.session
   const sessionTwo = sessionTwoResult.body.session
-  expect(sessionOne.guest_pin).toMatch(/^\\d{6}$/)
-  expect(sessionTwo.guest_pin).toMatch(/^\\d{6}$/)
+  expect(sessionOne.guest_pin).toMatch(/^\d{6}$/)
+  expect(sessionTwo.guest_pin).toMatch(/^\d{6}$/)
   expect(sessionOne.guest_pin).not.toBe(sessionTwo.guest_pin)
 
   const guestOneContext = await createContextPage(browser, viewport)

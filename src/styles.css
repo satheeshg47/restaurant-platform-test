@@ -1083,3 +1083,10 @@
  .restaurant-bill-line{grid-template-columns:minmax(0,1fr) auto!important;font-size:10px!important;padding:3px 0!important}
  .restaurant-bill-line.total{font-size:13px!important;font-weight:900!important}
 }
+
+.waiter-queue-empty{display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 10px;border:1px solid #e8ebf1;border-radius:9px;background:#f8f9fb;color:#758095;font-size:10px;font-weight:700}
+.restaurant-settings-toggle{display:flex!important;align-items:flex-start;gap:10px!important;min-width:0!important}
+.restaurant-settings-toggle input{width:18px!important;height:18px!important;min-height:18px!important;flex:0 0 auto;margin-top:2px}
+.restaurant-settings-toggle span{display:grid;gap:4px}
+.restaurant-settings-toggle b{font-size:13px}
+.restaurant-settings-toggle small,.restaurant-settings-note{font-size:11px;line-height:1.5;color:var(--muted,#667085)}

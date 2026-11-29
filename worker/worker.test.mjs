@@ -1137,6 +1137,6 @@ test('Super Admin can suspend and reactivate a tenant with an audit trail', asyn
 test('daily shared guest PIN is six digits and deterministic for the tenant business date', async () => {
   const first = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
   const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
-  assert.match(first, /^\\d{6}$/)
+  assert.match(first, /^\d{6}$/)
   assert.equal(second, first)
 })
