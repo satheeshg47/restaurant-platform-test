@@ -189,6 +189,7 @@ function normalizeSettings(profile: Record<string, unknown>) {
     ...profile,
     tax_inclusive: Boolean(profile.tax_inclusive),
     accepting_orders: Boolean(profile.accepting_orders),
+    shared_table_pin_enabled: Boolean(profile.shared_table_pin_enabled),
   }
 }
 

@@ -139,3 +139,10 @@ AUTONOMOUS EXECUTION SAFETY
 - Session creation and staff PIN regeneration return the shared daily PIN while enabled; verification checks the current daily shared PIN and retains session-open, expiry and attempt-limit checks. When disabled, existing random per-session PIN generation and verification remain in effect.
 - Owner settings UI exposes the toggle and explains daily rotation. Enabling is rejected if AUTH_ENCRYPTION_KEY is unavailable.
 - Migration must be applied by CI/deployment as normal; do not manually reset either DB. QA/build pending for commit.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29
+- Build run #619 and authenticated QA run #138 reached TypeScript compilation but failed in src/RestaurantReports.tsx: unused RefreshCw import, unused chart map index, and SVG circle key/selection compared a daily-row object where a date string was required.
+- Fixed the chart loop to use point.day.day as the React key and selection identifier, retained point.day as the selected daily record, and removed the unused import.
+- QA's secondary missing JSON report error was a consequence of compilation stopping before Playwright started; no Playwright tests ran in that attempt.
+- Next run must verify build, both viewport suites and migrations including new shared-PIN migrations. Do not merge or deploy until all required checks pass.

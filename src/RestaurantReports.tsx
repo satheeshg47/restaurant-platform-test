@@ -1,6 +1,6 @@
 import { apiFetch } from './auth'
 import { useEffect, useState } from 'react'
-import { AlertCircle, BarChart3, Download, FileCheck2, RefreshCw } from 'lucide-react'
+import { AlertCircle, BarChart3, Download, FileCheck2 } from 'lucide-react'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 type DailySummary = { business_date:string; order_count:number; revenue_minor:string; tax_minor:string; cancelled_count:number; refunds_minor:string; average_order_minor:string|null; metrics:{payments:{method:string;payment_count:number;amount_minor:string}[];refund_count:number;top_items:{item_name_snapshot:string;variant_name_snapshot:string;quantity:number;sales_minor:string}[]} }
@@ -110,7 +110,7 @@ export default function RestaurantReports({initialSlug=''}:{initialSlug?:string}
       const values=chartDaily.map(day=>Number(day.sales_minor)||0),max=Math.max(1,...values),points=chartDaily.map((day,index)=>({day,x:chartDaily.length===1?320:24+index*592/(chartDaily.length-1),y:150-(Number(day.sales_minor)||0)/max*126}))
       const line=points.map((point,index)=>(index?'L':'M')+` ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
       const area=line+` L 616 158 L 24 158 Z`
-      return <><svg className="restaurant-sales-chart-svg" viewBox="0 0 640 180" role="img" aria-label="Daily sales line chart for the last 30 days"><path d={area} className="restaurant-sales-area"/><path d={line} className="restaurant-sales-line"/>{points.map((point,index)=><circle key={point.day} cx={point.x} cy={point.y} r={selectedChartDay?.day===point.day?6:3.5} className="restaurant-sales-point" tabIndex={0} role="button" aria-label={point.day+` ${money(point.day.sales_minor)}`} onMouseEnter={()=>setSelectedChartDay(point.day)} onFocus={()=>setSelectedChartDay(point.day)} onClick={()=>setSelectedChartDay(point.day)}><title>{point.day.day}: {money(point.day.sales_minor)}</title></circle>)}</svg><div className="restaurant-sales-chart-axis"><span>{chartDaily[0]?.day}</span><span>{chartDaily[Math.floor(chartDaily.length/2)]?.day}</span><span>{chartDaily[chartDaily.length-1]?.day}</span></div></>
+      return <><svg className="restaurant-sales-chart-svg" viewBox="0 0 640 180" role="img" aria-label="Daily sales line chart for the last 30 days"><path d={area} className="restaurant-sales-area"/><path d={line} className="restaurant-sales-line"/>{points.map(point=><circle key={point.day.day} cx={point.x} cy={point.y} r={selectedChartDay?.day===point.day.day?6:3.5} className="restaurant-sales-point" tabIndex={0} role="button" aria-label={`${point.day.day} ${money(point.day.sales_minor)}`} onMouseEnter={()=>setSelectedChartDay(point.day)} onFocus={()=>setSelectedChartDay(point.day)} onClick={()=>setSelectedChartDay(point.day)}><title>{point.day.day}: {money(point.day.sales_minor)}</title></circle>)}</svg><div className="restaurant-sales-chart-axis"><span>{chartDaily[0]?.day}</span><span>{chartDaily[Math.floor(chartDaily.length/2)]?.day}</span><span>{chartDaily[chartDaily.length-1]?.day}</span></div></>
     })()}
    </div>
    <div className="restaurant-report-grid">
