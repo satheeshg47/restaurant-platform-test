@@ -14,6 +14,9 @@ export default function UpdateCentre({ apiBaseUrl }: { apiBaseUrl: string }) {
   const [manifestText, setManifestText] = useState('')
   const [manifestResult, setManifestResult] = useState<{valid?:boolean;errors?:Array<{code:string;path:string;message:string}>;error?:string;checks?:Record<string,boolean>;limitations?:string[]}|null>(null)
   const [validatingManifest, setValidatingManifest] = useState(false)
+  const [packageFile, setPackageFile] = useState<File | null>(null)
+  const [uploadingPackage, setUploadingPackage] = useState(false)
+  const [uploadMessage, setUploadMessage] = useState('')
   async function validateManifest() {
     setValidatingManifest(true); setManifestResult(null)
     try {
@@ -22,6 +25,20 @@ export default function UpdateCentre({ apiBaseUrl }: { apiBaseUrl: string }) {
       setManifestResult(await response.json())
     } catch(error) { setManifestResult({error:error instanceof SyntaxError?'Manifest is not valid JSON.':'Preflight request failed.'}) }
     finally { setValidatingManifest(false) }
+  }
+
+  async function uploadPackage() {
+    if (!packageFile) return
+    setUploadingPackage(true); setUploadMessage('')
+    try {
+      const data = new FormData(); data.append('package', packageFile)
+      const response = await apiFetch(`${apiBaseUrl}/admin/releases/upload`, { method: 'POST', headers: { Accept: 'application/json' }, body: data, cache: 'no-store' })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error === 'release_storage_not_configured' ? 'Private R2 storage is not configured. Add the RELEASE_BUCKET binding before uploading.' : payload.error || 'Package upload failed.')
+      setUploadMessage(`Package ${payload.release.version} uploaded and recorded. Deployment remains locked.`)
+      setPackageFile(null); await refresh()
+    } catch (error) { setUploadMessage(error instanceof Error ? error.message : 'Package upload failed.') }
+    finally { setUploadingPackage(false) }
   }
 
   async function refresh() {
