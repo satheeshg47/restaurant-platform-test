@@ -1,6 +1,8 @@
 import test, { before, beforeEach, afterEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import yazl from 'yazl'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
@@ -85,6 +87,7 @@ beforeEach(() => {
   db.exec(readFileSync('database/d1/migrations/0009_totp_replay_protection.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0010_table_guest_pin_and_fssai.sql', 'utf8'))
   db.exec(readFileSync('database/d1/migrations/0011_shared_daily_table_pin.sql', 'utf8'))
+  db.exec(readFileSync('database/d1/migrations/0012_partner_lead_onboarding.sql', 'utf8'))
   db.exec('CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)')
   db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(
     '0001_platform_core.sql'
@@ -100,6 +103,7 @@ beforeEach(() => {
     '0009_totp_replay_protection.sql',
     '0010_table_guest_pin_and_fssai.sql',
     '0011_shared_daily_table_pin.sql',
+    '0012_partner_lead_onboarding.sql',
   ]) db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(name)
   tenantId = crypto.randomUUID()
   db.prepare('INSERT INTO tenants(id,name,slug,status) VALUES(?,?,?,?)').run(tenantId, 'Test Restaurant', 'test-restaurant', 'active')
@@ -130,12 +134,13 @@ async function token(subject, aud, claims = {}) {
     .sign(privateKey)
 }
 
-async function call(path, { method = 'GET', accessToken, idToken, body, cookie, origin } = {}) {
+async function call(path, { method = 'GET', accessToken, idToken, body, cookie, origin, partnerSecret } = {}) {
   const headers = new Headers({ Accept: 'application/json' })
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (idToken) headers.set('X-OIDC-ID-Token', idToken)
   if (cookie) headers.set('Cookie', cookie)
   if (origin) headers.set('Origin', origin)
+  if (partnerSecret) headers.set('X-Partner-Secret', partnerSecret)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   return worker.fetch(new Request(`https://platform.test/api${path}`, {
     method,
@@ -248,7 +253,7 @@ test('D1 health, readiness and protected Super Admin session work', async () => 
   assert.equal(ready.status, 200)
   const readiness = await ready.json()
   assert.equal(readiness.checks.schema, 'complete')
-  assert.equal(readiness.latest_migration, '0011_shared_daily_table_pin.sql')
+  assert.equal(readiness.latest_migration, '0012_partner_lead_onboarding.sql')
 
   const unauthorized = await call('/admin/session')
   assert.equal(unauthorized.status, 401)
@@ -1147,4 +1152,148 @@ test('daily shared guest PIN is six digits and deterministic for the tenant busi
   const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
   assert.match(first, /^\d{6}$/)
   assert.equal(second, first)
+})
+
+
+test('partner lead intake is secret-protected, admin-only in the queue, and provisions an isolated self-onboarding tenant', async () => {
+  env.PARTNER_INGEST_SECRET = 'runner-secret-for-tests'
+  const demoWrites = []
+  env.DEMO_DB = { prepare(sql) { demoWrites.push(sql); throw new Error('DEMO_DB must never be accessed by partner onboarding') } }
+
+  const rejected = await call('/integrations/partner-leads', {
+    method: 'POST', body: { business_name: 'Harbor Cafe', city: 'Bengaluru', outreach_channel: 'instagram' }, partnerSecret: 'wrong',
+  })
+  assert.equal(rejected.status, 401)
+
+  const accepted = await call('/integrations/partner-leads', {
+    method: 'POST', partnerSecret: 'runner-secret-for-tests',
+    body: { business_name: 'Harbor Cafe', instagram_handle: '@harbor.cafe', phone: '+919876543210', city: 'Bengaluru', outreach_channel: 'instagram', source_ref: 'lead-001' },
+  })
+  assert.equal(accepted.status, 201)
+  const lead = (await accepted.json()).lead
+  assert.equal(lead.instagram_handle, 'harbor.cafe')
+
+  const duplicateLead = await call('/integrations/partner-leads', {
+    method: 'POST', partnerSecret: 'runner-secret-for-tests',
+    body: { business_name: 'Harbor Cafe Duplicate', instagram_handle: 'harbor.duplicate', city: 'Bengaluru', outreach_channel: 'instagram', source_ref: 'lead-001' },
+  })
+  assert.equal(duplicateLead.status, 409, 'Retries with the same provider source reference must not create duplicate leads')
+
+  assert.equal((await call('/admin/partner-leads')).status, 401)
+  const nonAdmin = await token('auth0|restaurant-owner', audience, { role: 'owner' })
+  assert.equal((await call('/admin/partner-leads', { accessToken: nonAdmin })).status, 403)
+  const admin = await token(adminSubject, audience)
+  const queue = await call('/admin/partner-leads', { accessToken: admin })
+  assert.equal(queue.status, 200)
+  assert.equal((await queue.json()).leads[0].id, lead.id)
+
+  const inviteResponse = await call('/admin/partner-leads/' + lead.id + '/invite', { method: 'POST', accessToken: admin })
+  assert.equal(inviteResponse.status, 201)
+  const invite = (await inviteResponse.json()).invite
+  const onboardingToken = new URL(invite.url).hash.slice('#token='.length)
+  assert.match(onboardingToken, /^[A-Za-z0-9_-]{43}$/)
+  const lookup = await call('/partner/onboarding/lookup', { method: 'POST', body: { token: onboardingToken } })
+  assert.equal(lookup.status, 200)
+  assert.equal((await lookup.json()).lead.business_name, 'Harbor Cafe')
+
+  const completed = await call('/partner/onboarding/complete', {
+    method: 'POST',
+    body: {
+      token: onboardingToken, business_name: 'Harbor Cafe', legal_name: 'Harbor Cafe Foods LLP',
+      slug: 'harbor-cafe', owner_email: 'owner@harbor.example', city: 'Bengaluru',
+      gstin: '29ABCDE1234F1Z5', fssai_license_no: '12345678901234',
+      tables: ['Table 1', 'Table 2'], menu: [{ name: 'Idli', price_minor: 3000, food_type: 'veg' }],
+    },
+  })
+  assert.equal(completed.status, 201)
+  const payload = await completed.json()
+  const tenant = db.prepare('SELECT id,name,slug FROM tenants WHERE id=?').get(payload.tenant.id)
+  assert.equal(tenant.slug, 'harbor-cafe')
+  const profile = db.prepare('SELECT gstin,fssai_license_no FROM restaurant_profiles WHERE tenant_id=?').get(tenant.id)
+  assert.equal(profile.gstin, '29ABCDE1234F1Z5')
+  assert.equal(profile.fssai_license_no, '12345678901234')
+  const profileSettings = JSON.parse(db.prepare('SELECT settings FROM restaurant_profiles WHERE tenant_id=?').get(tenant.id).settings)
+  assert.equal(profileSettings.contact_phone, '+919876543210')
+  assert.equal(profileSettings.instagram_handle, 'harbor.cafe')
+  assert.equal(payload.table_qr_links.length, 2)
+  for (const qr of payload.table_qr_links) {
+    const qrToken = new URL(qr.url).pathname.split('/').pop()
+    const expectedHash = createHash('sha256').update(qrToken).digest('hex')
+    assert.equal(db.prepare('SELECT public_token_hash FROM restaurant_tables WHERE tenant_id=? AND label=?').get(tenant.id, qr.label).public_token_hash, expectedHash)
+  }
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenant.id).n, 2)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenant.id).n, 1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenantId).n, 0, 'Existing tenants must not receive the new restaurant tables')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenantId).n, 0, 'Existing tenant menus must remain isolated')
+  assert.equal(db.prepare("SELECT count(*) AS n FROM platform_owner_invitations WHERE tenant_id=? AND status='pending'").get(tenant.id).n, 1)
+  assert.equal(db.prepare("SELECT status FROM partner_leads WHERE id=?").get(lead.id).status, 'converted')
+  assert.deepEqual(demoWrites, [])
+  assert.equal((await call('/partner/onboarding/lookup', { method: 'POST', body: { token: onboardingToken } })).status, 404)
+})
+
+test('package upload endpoint fails closed without private R2 storage and rejects non-Super Admin identities', async () => {
+  const anonymous = await call('/admin/releases/upload', { method: 'POST' })
+  assert.equal(anonymous.status, 401)
+  for (const role of ['owner', 'manager', 'cook', 'waiter', 'guest']) {
+    const identity = await token('auth0|test-' + role, audience, { role })
+    const denied = await call('/admin/releases/upload', { method: 'POST', accessToken: identity })
+    assert.equal(denied.status, 403, role + ' must be denied')
+  }
+  const admin = await token(adminSubject, audience)
+  const response = await call('/admin/releases/upload', { method: 'POST', accessToken: admin })
+  assert.equal(response.status, 503)
+  assert.equal((await response.json()).required_binding, 'RELEASE_BUCKET')
+})
+
+
+async function createStoredZip(entries) {
+  const archive = new yazl.ZipFile()
+  for (const [name, bytes] of entries) archive.addBuffer(Buffer.from(bytes), name, { compress: false })
+  const output = new Promise((resolve, reject) => {
+    const chunks = []
+    archive.outputStream.on('data', chunk => chunks.push(chunk))
+    archive.outputStream.on('end', () => resolve(Buffer.concat(chunks)))
+    archive.outputStream.on('error', reject)
+  })
+  archive.end()
+  return output
+}
+
+test('Super Admin ZIP import verifies archive structure, manifest hashes and stores a private release artifact', async () => {
+  const adminToken = await token(adminSubject, audience)
+  const file = Buffer.from('<h1>Restaurant app</h1>')
+  const manifest = {
+    schema_version: 1, app_key: 'restaurant', version: '9.8.7',
+    database_migration_version: 12,
+    files: [{ path: 'index.html', sha256: createHash('sha256').update(file).digest('hex'), size_bytes: file.length }],
+  }
+  const zip = await createStoredZip([['index.html', file], ['manifest.json', Buffer.from(JSON.stringify(manifest))]])
+  const objects = new Map()
+  const bucket = {
+    async put(key, value, options) { objects.set(key, { value: Buffer.from(value), options }) },
+    async delete(key) { objects.delete(key) },
+  }
+  const form = new FormData()
+  form.append('package', new File([zip], 'restaurant-release.zip', { type: 'application/zip' }))
+  const response = await worker.fetch(new Request('https://platform.test/api/admin/releases/upload', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + adminToken }, body: form,
+  }), { ...env, RELEASE_BUCKET: bucket })
+  assert.equal(response.status, 201, JSON.stringify(await response.clone().json()))
+  const result = await response.json()
+  assert.equal(result.release.version, '9.8.7')
+  assert.equal(result.deployment_authorized, false)
+  assert.equal(objects.size, 1)
+  assert.match([...objects.keys()][0], /^releases\/[0-9a-f-]+\/[a-f0-9]{64}\.zip$/)
+  assert.equal(db.prepare("SELECT count(*) AS n FROM application_releases WHERE version='9.8.7'").get().n, 1)
+
+  const badManifest = { ...manifest, version: '9.8.8', files: [{ ...manifest.files[0], sha256: '0'.repeat(64) }] }
+  const badZip = await createStoredZip([['index.html', file], ['manifest.json', Buffer.from(JSON.stringify(badManifest))]])
+  const badForm = new FormData()
+  badForm.append('package', new File([badZip], 'bad-release.zip', { type: 'application/zip' }))
+  const rejected = await worker.fetch(new Request('https://platform.test/api/admin/releases/upload', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + adminToken }, body: badForm,
+  }), { ...env, RELEASE_BUCKET: bucket })
+  assert.equal(rejected.status, 400)
+  assert.equal((await rejected.json()).error, 'package_file_hash_mismatch')
+  assert.equal(objects.size, 1)
 })

@@ -11,6 +11,7 @@ import { handleOwnerRestaurants } from './owner-portal.ts'
 import { handleDemoProvision, pruneDemoHistory } from './demo.ts'
 import type { Env, Identity } from './types.ts'
 import { validateReleaseManifest } from './release-manifest.ts'
+import { handlePackageUpload, handlePartnerAdmin, handlePartnerLeadIntake, handlePartnerOnboarding } from './partner-onboarding.ts'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
 const APP_KEY = /^[a-z][a-z0-9-]{1,62}$/
@@ -51,6 +52,9 @@ async function handleAdmin(request: Request, env: Env, path: string): Promise<Re
   }
 
   if (path === '/admin/demo-restaurant/provision' || path === '/admin/demo-restaurant/reset') return handleDemoProvision(request, env, admin)
+  if (path === '/admin/releases/upload') return handlePackageUpload(request, env, admin)
+  const partnerAdmin = await handlePartnerAdmin(request, env, path, admin)
+  if (partnerAdmin) return partnerAdmin
 
   if (path === '/admin/session' && request.method === 'GET') {
     return json(200, { authenticated: true, admin })
@@ -219,6 +223,9 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       }
     }
   }
+  if (path === '/integrations/partner-leads') return handlePartnerLeadIntake(request, env)
+  const partnerOnboarding = await handlePartnerOnboarding(request, env, path)
+  if (partnerOnboarding) return partnerOnboarding
   const nativeAuthResponse = await handleNativeAuth(request, env, path)
   if (nativeAuthResponse) return nativeAuthResponse
   if (path === '/health' && request.method === 'GET') {
@@ -242,11 +249,12 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
             'restaurant_tenant_controls','subscription_payments','subscription_plans','subscriptions',
             'tenant_applications','tenant_memberships','tenants',
             'platform_user_credentials','platform_auth_sessions','platform_auth_challenges','platform_auth_recovery_codes',
+            'partner_leads','partner_onboarding_invites',
             'platform_admin_accounts','platform_auth_rate_limits','tenant_membership_permissions'
           )) AS required_tables`,
       ).first<{ latest_migration: string | null; required_tables: number }>()
-      if (!schema?.latest_migration || schema.latest_migration < '0009_totp_replay_protection.sql' || Number(schema.required_tables) !== 50) {
-        return json(503, { status: 'not_ready', checks: { database: 'ok', schema: 'incomplete' }, required_migration: '0009_totp_replay_protection.sql' })
+      if (!schema?.latest_migration || schema.latest_migration < '0012_partner_lead_onboarding.sql' || Number(schema.required_tables) !== 52) {
+        return json(503, { status: 'not_ready', checks: { database: 'ok', schema: 'incomplete' }, required_migration: '0012_partner_lead_onboarding.sql' })
       }
       return json(200, { status: 'ready', checks: { database: 'ok', schema: 'complete' }, latest_migration: schema.latest_migration })
     } catch {
