@@ -70,3 +70,18 @@ AUTONOMOUS EXECUTION RULES
 - Keep DB strictly separate from DEMO_DB.
 - Never reset or wipe production DB or existing Demo Bistro DEMO_DB.
 - Keep all secret values out of Git, issues, logs and this handoff.
+
+LIVE ISSUE FIX — GUEST PIN DEFAULT + OWNER QUICK ACCESS
+Work started from main commit c6ef0480e67546322c7929e5c1dae264c365252c on 2026-11-29 (Asia/Kolkata).
+Working branch: fix/guest-pin-default-and-owner-quick-nav
+Latest application change before this HANDOFF update: 258f28cb4201fea55e9c5001577dcf2afd2fd41c
+
+- Guest table PIN is now optional by default: an active, tenant-scoped table QR token plus a matching open table session remain mandatory, but no guest PIN is generated, prompted for, or submitted while shared_table_pin_enabled is false.
+- When the owner enables shared_table_pin_enabled, the backend validates one HMAC-derived six-digit tenant PIN for all tables using the Asia/Kolkata business date; it changes at local midnight. The owner/manager settings response displays today's PIN. Failed attempts remain capped and counted per open session.
+- Table session creation no longer creates a random per-table PIN when PIN protection is off. Staff opening a table sees an immediate-ordering notice; with protection enabled they see the shared daily PIN. The legacy PIN display endpoint returns the shared PIN when enabled and an explicit no-PIN state when disabled.
+- Guest ordering, cancellation and table service requests share the same conditional PIN verification helper. PIN-off requests still require a valid active QR token and an open session; order idempotency and existing rate limits remain intact.
+- Owner quick access retains exactly Menu, Tables, Kitchen, Reports and More; Support remains in the More workspace drawer. The bottom bar is now fixed and visible at mobile and desktop widths, with 48px+ tap targets, nowrap labels and a z-index above the drawer/scrim.
+- Added worker tests for PIN-off verification, open-session enforcement, shared PIN consistency across tables, incorrect-PIN rejection, and settings API daily-PIN visibility.
+- Added qa/mobile-browser/tests/guest-pin-and-bottom-nav.spec.ts. It asserts no PIN prompt and no guest_pin in the submitted order when protection is off, and asserts the exact five navigation items, visibility, tap targets, no wrapping/overlap, and Support inside More. Existing Playwright projects cover 390x844 and 1440x900.
+- No database migration is required. No production DB or Demo Bistro DEMO_DB query/write/reset was performed. No Cloudflare plan or production deployment change was made during implementation. demo.admin code and guards were not changed.
+- PR, Actions run IDs, merge SHA, Worker deployment version, and live /api/health + /api/ready results: pending CI and release verification.
