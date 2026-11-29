@@ -56,6 +56,8 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
   await page.getByRole('button', { name: 'Create restaurant workspace' }).click()
   await expect(page.getByRole('heading', { name: 'Restaurant profile created' })).toBeVisible({ timeout: 20000 })
   await expect(page.getByRole('link', { name: 'Continue to owner invitation' })).toBeVisible()
+  await expect(page.locator('.signin-card ul li')).toHaveCount(2)
+  await expect(page.locator('.signin-card ul li a').first()).toContainText('/r/')
 
   const ownerContext = await createContextPage(browser, viewport)
   await signIn(ownerContext.page, QA_CREDENTIALS.owner)
