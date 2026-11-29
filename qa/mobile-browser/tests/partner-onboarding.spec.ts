@@ -8,10 +8,15 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
   const viewport = testInfo.project.use.viewport as { width: number; height: number }
   const nav = async (label: string) => {
     if (viewport.width < 500) {
-      const opener = page.getByRole('button', { name: 'Open navigation' })
-      if (await opener.isVisible().catch(() => false)) await opener.click()
+      const sidebar = page.locator('.sidebar')
+      if (!(await sidebar.evaluate(element => element.classList.contains('sidebar-open')).catch(() => false))) {
+        await page.getByRole('button', { name: 'Open navigation' }).click()
+      }
+      await expect(sidebar).toHaveClass(/sidebar-open/)
     }
-    await page.locator('.sidebar nav .nav-item').filter({ hasText: label }).first().click()
+    const item = page.locator('.sidebar nav .nav-item').filter({ hasText: label }).first()
+    await item.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    await item.click({ force: viewport.width < 500 })
   }
 
   const unique = Date.now().toString()
@@ -68,6 +73,8 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
   await ownerContext.context.close()
 
   await page.goto('/')
+  await expect(page.locator('.shell')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
   await nav('Updates')
   await expect(page.getByRole('heading', { name: 'Upload application ZIP' })).toBeVisible()
   await page.getByLabel('Application ZIP package').setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer: Buffer.from('not-a-real-zip') })
