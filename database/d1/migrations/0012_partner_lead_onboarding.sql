@@ -18,7 +18,7 @@ CREATE TABLE partner_onboarding_invites (
   id TEXT PRIMARY KEY,
   lead_id TEXT NOT NULL REFERENCES partner_leads(id) ON DELETE RESTRICT,
   token_hash TEXT NOT NULL UNIQUE CHECK(length(token_hash)=64 AND token_hash NOT GLOB '*[^0-9a-f]*'),
-  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','redeemed','revoked','expired')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processing','redeemed','revoked','expired')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   expires_at TEXT NOT NULL,
   redeemed_at TEXT,
