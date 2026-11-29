@@ -324,7 +324,7 @@ export default function GuestMenu({ slug, token }: { slug: string; token: string
           <span className="guest-kicker">TABLE SECURITY</span><h2>Enter your table PIN</h2><p>Ask your server for the current 6-digit PIN. Your saved QR link alone cannot place orders.</p>
           <div className="guest-pin-entry"><input aria-label="6-digit table PIN" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pinInput} onChange={event => setPinInput(event.target.value.replace(/\D/g, '').slice(0,6))} placeholder="••••••"/><button type="button" className="guest-primary" disabled={pinBusy || pinInput.length!==6} onClick={() => void verifyTablePin()}>{pinBusy ? 'Checking…' : 'Verify PIN'}</button></div>
           {pinError && <p className="guest-form-error" role="alert">{pinError}</p>}
-          {menu.session.guest_pin_expires_at && <small>PIN expires {new Date(menu.session.guest_pin_expires_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</small>}
+          <small>Shared PIN rotates at midnight Asia/Kolkata.</small>
         </>}
       </section>}
       {!menu.session && (reviewSessionId || lastOpenSessionId) && <section className="guest-review-card" aria-label="Share your feedback">
