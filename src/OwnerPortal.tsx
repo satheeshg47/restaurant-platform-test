@@ -133,7 +133,7 @@ export default function OwnerPortal({ accessToken, apiBaseUrl = '/api', onSignOu
         {mobileNavOpen && <button type="button" className="owner-workspace-scrim" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}/>} 
         <aside className={"owner-workspace-sidebar " + (mobileNavOpen ? "open" : "")} aria-label="Restaurant workspace navigation">
           <div className="owner-workspace-sidebar-title"><span>WORKSPACE MENU</span><button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close menu"><X size={17}/></button></div>
-          <nav>{ownerTools.map(tool => { const Icon = tool.icon; return <button type="button" key={tool.id} className={activeTool === tool.id ? "active" : ""} onClick={() => { setActiveTool(tool.id); setMobileNavOpen(false) }}><Icon size={17}/><span>{tool.label}</span></button> })}</nav>
+          <nav>{ownerTools.map(tool => { const Icon = tool.icon; return <button type="button" key={tool.id} className={activeTool === tool.id ? "active" : ""} data-tool={tool.id} onClick={() => { setActiveTool(tool.id); setMobileNavOpen(false) }}><Icon size={17}/><span>{tool.label}</span></button> })}</nav>
         </aside>
         <div className="owner-workspace-main">
           {activeTool === 'menu' && <RestaurantMenu initialSlug={selectedSlug}/>}
