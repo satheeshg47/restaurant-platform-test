@@ -7,7 +7,7 @@ function json(status:number,body:unknown){return new Response(JSON.stringify(bod
 function record(v:unknown):v is Record<string,unknown>{return Boolean(v)&&typeof v==='object'&&!Array.isArray(v)}
 function b64url(b:Uint8Array){let s='';b.forEach(v=>s+=String.fromCharCode(v));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'')}
 function newToken(){return b64url(crypto.getRandomValues(new Uint8Array(32)))}
-async function sha256(v:string|Uint8Array){const b=typeof v==='string'?new TextEncoder().encode(v):v;const h=new Uint8Array(await crypto.subtle.digest('SHA-256',b));return [...h].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function sha256(v:string|Uint8Array){const b=typeof v==='string'?new TextEncoder().encode(v):v;const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(b).buffer));return [...h].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function safeEqual(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 async function readBody(req:Request,max=32768):Promise<Record<string,unknown>>{const n=Number(req.headers.get('Content-Length')||0);if(n>max)throw Object.assign(new Error('payload_too_large'),{status:413});const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>max)throw Object.assign(new Error('payload_too_large'),{status:413});try{const v:unknown=JSON.parse(raw);if(!record(v))throw new Error();return v}catch{throw Object.assign(new Error('invalid_json'),{status:400})}}
 function statusOf(e:unknown){return e&&typeof e==='object'&&'status'in e?Number(e.status):400}
