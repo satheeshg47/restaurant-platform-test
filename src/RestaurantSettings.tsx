@@ -26,7 +26,7 @@ export default function RestaurantSettings({initialSlug=''}:{initialSlug?:string
   catch(e){setLoaded(false);setError(e instanceof Error?e.message:'Could not load settings')}
   finally{setBusy(false)}
  }
- useEffect(()=>{setLoaded(false);setSettings(empty)},[slug])
+ useEffect(()=>{setLoaded(false);setSettings(empty);setDailySharedPin(null)},[slug])
  useEffect(()=>{if(initialSlug) void load()},[initialSlug])
  async function save(){
   const tax=Number(settings.tax_rate),gst=Number(settings.gst_rate)
