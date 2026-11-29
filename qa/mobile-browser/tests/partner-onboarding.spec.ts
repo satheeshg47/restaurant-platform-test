@@ -43,6 +43,8 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
 
   await page.goto('/partner/onboarding#token=' + inviteToken)
   await expect(page.getByRole('heading', { name: 'Set up your restaurant' })).toBeVisible()
+  const onboardingWidth = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth }))
+  expect(onboardingWidth.document).toBeLessThanOrEqual(onboardingWidth.viewport + 2)
   await page.getByLabel('Restaurant name').fill(sourceLead.business_name)
   await page.getByLabel('Legal name').fill(sourceLead.business_name + ' Foods LLP')
   const slug = 'qa-partner-' + viewport.width + '-' + Date.now()
