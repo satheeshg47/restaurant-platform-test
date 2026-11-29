@@ -198,3 +198,7 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Browser QA #149 verified the drawer fix and waiter quick-action targets, but the new owner target audit failed on desktop because it inspected child buttons of the CSS-hidden mobile bottom nav. Child computed display remains `grid` even when the parent is hidden. Updated the audit to include only elements with rendered client rects; this is a test visibility-filter correction, not a UI layout change.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Browser QA #150 exposed a typo in the new visibility filter: `getClientRects()` was called without the element receiver inside `filter`. Corrected it to `el.getClientRects()`; no application code changes were needed.
