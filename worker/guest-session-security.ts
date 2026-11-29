@@ -21,16 +21,15 @@ export async function verifyGuestSessionPin(env: Env, tenantId: string, tableId:
     throw Object.assign(new Error('guest_pin_required'), { status: 401 })
   }
   const session = await env.DB.prepare(
-    "SELECT id,guest_pin_hash,guest_pin_expires_at,guest_pin_attempts FROM restaurant_table_sessions WHERE tenant_id=? AND table_id=? AND id=? AND status='open' LIMIT 1",
-  ).bind(tenantId, tableId, sessionId).first<{id:string;guest_pin_hash:string|null;guest_pin_expires_at:string|null;guest_pin_attempts:number}>()
+    "SELECT s.id,s.guest_pin_hash,s.guest_pin_expires_at,s.guest_pin_attempts,COALESCE(p.shared_table_pin_enabled,0) AS shared_table_pin_enabled,p.timezone FROM restaurant_table_sessions s LEFT JOIN restaurant_profiles p ON p.tenant_id=s.tenant_id WHERE s.tenant_id=? AND s.table_id=? AND s.id=? AND s.status='open' LIMIT 1",
+  ).bind(tenantId, tableId, sessionId).first<{id:string;guest_pin_hash:string|null;guest_pin_expires_at:string|null;guest_pin_attempts:number;shared_table_pin_enabled:number;timezone:string|null}>()
   if (!session) throw Object.assign(new Error('table_session_not_open'), { status: 409 })
   if (!session.guest_pin_expires_at) throw Object.assign(new Error('guest_pin_not_set'), { status: 409 })
   if (Date.parse(session.guest_pin_expires_at) <= Date.now()) throw Object.assign(new Error('guest_pin_expired'), { status: 410 })
   if (Number(session.guest_pin_attempts) >= 10) throw Object.assign(new Error('guest_pin_locked'), { status: 429 })
-  const profile = await env.DB.prepare('SELECT shared_table_pin_enabled,timezone FROM restaurant_profiles WHERE tenant_id=?').bind(tenantId).first<{shared_table_pin_enabled:number;timezone:string|null}>()
-  const sharedEnabled = Number(profile?.shared_table_pin_enabled || 0) === 1
+  const sharedEnabled = Number(session.shared_table_pin_enabled || 0) === 1
   const expected = sharedEnabled
-    ? await hashGuestPin('shared:' + tenantId, await dailySharedGuestPin(env, tenantId, profile?.timezone || 'Asia/Kolkata'))
+    ? await hashGuestPin('shared:' + tenantId, await dailySharedGuestPin(env, tenantId, session.timezone || 'Asia/Kolkata'))
     : await hashGuestPin(sessionId, pin)
   const supplied = sharedEnabled ? await hashGuestPin('shared:' + tenantId, pin) : expected
   if (supplied !== (sharedEnabled ? expected : session.guest_pin_hash)) {

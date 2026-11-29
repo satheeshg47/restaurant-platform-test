@@ -179,3 +179,7 @@ THERMAL RECEIPT LAYOUT UPDATE — 2026-11-29
 - Added receipt-style customer name line, date/time, dine-in/table and bill number metadata, round-off and bold Grand Total for non-invoice receipts, and a thank-you footer. GST invoice totals remain exact and unrounded.
 - Added 58mm and 80mm print-width-specific receipt column sizing and printer margins.
 - Moved waiter summary counters below the two priority queues so guest requests and ready-to-serve remain the first live work areas.
+
+
+SHARED PIN LATENCY REVIEW — 2026-11-29
+- Consolidated shared-PIN configuration reads into the existing session/table lookups with tenant-scoped joins. Guest PIN verification and disabled-mode session open/regeneration no longer add a separate profile query; the disabled default path retains existing random per-session PIN behavior and validation limits.

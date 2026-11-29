@@ -358,14 +358,13 @@ async function handleTables(request: Request, env: Env, actor: TenantActor, part
     const guestCount = body.guest_count ?? null
     if (guestCount !== null && (typeof guestCount !== 'number' || !Number.isInteger(guestCount) || guestCount < 1 || guestCount > 100)) fail(400, 'invalid_guest_count')
     const table = await env.DB.prepare(
-      'SELECT id FROM restaurant_tables WHERE tenant_id=? AND id=? AND active=1',
-    ).bind(actor.tenantId, tableId).first()
+      'SELECT t.id,p.shared_table_pin_enabled,p.timezone FROM restaurant_tables t JOIN restaurant_profiles p ON p.tenant_id=t.tenant_id WHERE t.tenant_id=? AND t.id=? AND t.active=1',
+    ).bind(actor.tenantId, tableId).first<{id:string;shared_table_pin_enabled:number;timezone:string|null}>()
     if (!table) fail(404, 'table_not_found')
     try {
       const sessionId = crypto.randomUUID()
-      const pinSettings = await env.DB.prepare('SELECT shared_table_pin_enabled,timezone FROM restaurant_profiles WHERE tenant_id=?').bind(actor.tenantId).first<{shared_table_pin_enabled:number;timezone:string|null}>()
-      const sharedEnabled = Number(pinSettings?.shared_table_pin_enabled || 0) === 1
-      const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, pinSettings?.timezone || 'Asia/Kolkata') : createGuestPin()
+      const sharedEnabled = Number(table.shared_table_pin_enabled || 0) === 1
+      const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, table.timezone || 'Asia/Kolkata') : createGuestPin()
       const pinExpiresAt = new Date(Date.now() + (sharedEnabled ? 24 : 2) * 60 * 60 * 1000).toISOString()
       const pinHash = await hashGuestPin(sessionId, guestPin)
       const result = await env.DB.prepare(
@@ -383,12 +382,11 @@ async function handleTables(request: Request, env: Env, actor: TenantActor, part
     const sessionId = parts[5]
     if (!UUID.test(tableId || '') || !UUID.test(sessionId || '')) fail(404, 'session_not_found')
     requireRole(actor, ['owner','manager','waiter'])
-    const session = await env.DB.prepare("SELECT id FROM restaurant_table_sessions WHERE tenant_id=? AND table_id=? AND id=? AND status='open'")
-      .bind(actor.tenantId, tableId, sessionId).first()
+    const session = await env.DB.prepare("SELECT s.id,p.shared_table_pin_enabled,p.timezone FROM restaurant_table_sessions s JOIN restaurant_profiles p ON p.tenant_id=s.tenant_id WHERE s.tenant_id=? AND s.table_id=? AND s.id=? AND s.status='open'")
+      .bind(actor.tenantId, tableId, sessionId).first<{id:string;shared_table_pin_enabled:number;timezone:string|null}>()
     if (!session) fail(404, 'session_not_found')
-    const pinSettings = await env.DB.prepare('SELECT shared_table_pin_enabled,timezone FROM restaurant_profiles WHERE tenant_id=?').bind(actor.tenantId).first<{shared_table_pin_enabled:number;timezone:string|null}>()
-    const sharedEnabled = Number(pinSettings?.shared_table_pin_enabled || 0) === 1
-    const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, pinSettings?.timezone || 'Asia/Kolkata') : createGuestPin()
+    const sharedEnabled = Number(session.shared_table_pin_enabled || 0) === 1
+    const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, session.timezone || 'Asia/Kolkata') : createGuestPin()
     const pinExpiresAt = new Date(Date.now() + (sharedEnabled ? 24 : 2) * 60 * 60 * 1000).toISOString()
     const pinHash = await hashGuestPin(sessionId, guestPin)
     const result = await env.DB.prepare("UPDATE restaurant_table_sessions SET guest_pin_hash=?,guest_pin_expires_at=?,guest_pin_attempts=0 WHERE tenant_id=? AND table_id=? AND id=? AND status='open' RETURNING id,guest_pin_expires_at")
