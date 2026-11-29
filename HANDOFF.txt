@@ -1,5 +1,5 @@
 RESTAURANT PLATFORM — LIVING HANDOFF
-Last updated: 2026-11-29 22:10 IST (Asia/Kolkata)
+Last updated: 2026-11-29 22:23 IST (Asia/Kolkata)
 Repository: satheeshg47/restaurant-platform-test
 Default branch: main
 Active PR: #122 — https://github.com/satheeshg47/restaurant-platform-test/pull/122
@@ -70,3 +70,34 @@ AUTONOMOUS EXECUTION RULES
 - Keep DB strictly separate from DEMO_DB.
 - Never reset or wipe production DB or existing Demo Bistro DEMO_DB.
 - Keep all secret values out of Git, issues, logs and this handoff.
+
+
+SUPER ADMIN ZIP PACKAGE / VENDOR SELF-ONBOARDING AUDIT
+Audit baseline: main at c6ef0480e67546322c7929e5c1dae264c365252c (2026-11-29 IST).
+Audit scope: recursive Git tree plus searches and direct inspection of Worker routing, admin handlers, release UI, tenant provisioning, owner invitation flow, D1/PostgreSQL schema and package scripts.
+
+ZIP APP UPLOAD / CREATION
+- Finding: PARTIALLY IMPLEMENTED. Super Admin can create an application using POST /admin/applications. The release registry GET /admin/releases exists, and POST /admin/releases/validate-manifest validates release metadata and migration compatibility.
+- The existing Update Centre explicitly says preflight checks metadata only and that ZIP inspection, file-hash verification, private artifact storage, backup and deployment are disabled.
+- The validate-manifest response also explicitly states it does not receive or inspect a ZIP, verify package file hashes, store artifacts or authorize deployment.
+- No ZIP/archive upload route, archive parser, package import handler, upload form/card or ZIP-specific RBAC tests were found in the inspected main tree. Existing package-related tables/fields are release-ledger metadata, not an archive upload implementation.
+- Application creation is not ZIP app creation. Manifest validation is not package import. Release history is not deployment.
+- Safety prerequisite before implementing upload: configure a private R2 bucket binding (or another explicitly approved durable object store), define a strict maximum compressed size and file/entry limits, reject path traversal, absolute paths, symlinks, duplicate paths, encrypted archives, unsupported compression and ZIP bombs, validate central-directory bounds and per-file hashes, and keep artifact keys private. Do not put package bytes in D1 or DEMO_DB. A Worker upload handler must stream/limit the request and avoid unbounded decompression or memory buffering. R2 is not present in the audited Env interface/configuration, so an upload endpoint cannot safely persist artifacts yet.
+- The Update Centre is already mounted only after the root application has passed /admin/session. Worker /admin/* routes authenticate with authenticateAdmin before dispatch. Preserve this server-side gate for every future upload/list/inspect/delete action; test missing/invalid credentials (401) and every non-Super-Admin identity (403). Never trust a UI-only hide/show check.
+- No upload/import implementation or production deployment was performed in this audit. Do not represent the existing release preflight as an upload feature.
+
+PARTNER / LEAD ONBOARDING
+- Finding: NOT BUILT as a lead intake or vendor self-onboarding workflow. No business_name / instagram_handle / outreach_channel lead intake schema, partner queue, external discovery webhook or lead invite endpoint/UI was found.
+- Existing pieces are adjacent but do not satisfy the requirement: POST /admin/tenants creates a tenant and base restaurant profile; POST /admin/owner-invitations creates a one-time, 48-hour owner invitation for an already-created active tenant; /owner/invitations/accept lets the invited owner create/sign into an account and attach as owner.
+- The existing invitation acceptance does not guide the vendor through restaurant profile, GST/FSSAI, tables and starter menu setup. The current tenant creation flow creates only a minimal profile. It is not a self-service restaurant setup wizard.
+- Recommended architecture: an authenticated Super Admin-only lead intake endpoint and queue in DB; external discovery/outreach tools push qualified structured leads using a dedicated revocable secret/webhook credential with rate limiting, request-size limits, validation and idempotency. Do not build Instagram scraping or headless browser automation into the Worker. Prefer permitted Instagram Graph API webhooks or compliant third-party discovery services; outreach must respect platform rules and opt-out.
+- Generate high-entropy one-time invite tokens; store only SHA-256 hashes, bind invite to lead/email, expiry and status, return the plaintext URL only once to Super Admin, and make redemption single-use. Vendor invite route should be public only for the unguessable token redemption and should require verified email/account setup before ownership activation.
+- Wizard stages should collect restaurant profile/contact/address, GSTIN and FSSAI details (with format validation, not government verification claims), initial tables and starter menu; persist as a draft tenant and activate only after all required stages pass. Derive tenant IDs server-side, use tenant-scoped queries and transactions/batches, audit all state changes, and never accept tenant_id as an authorization claim from the browser.
+- Provision new restaurant records only in production DB binding DB. Keep DEMO_DB entirely out of the onboarding code path. Add rollback-safe additive migrations to both D1 and PostgreSQL chains and local-only fixtures for tests. Existing tenant and owner-invitation flows should be reused only after their invariants are covered by tests.
+
+EXECUTION / VERIFICATION STATUS FOR THIS AUDIT
+- Confirmed main HEAD equals the requested baseline commit at inspection time.
+- Read-only repository inspection only. No source code, migrations, Cloudflare bindings, secrets, D1 records, DEMO_DB records or production DB records were changed.
+- HANDOFF update is documentation-only on branch docs/super-admin-zip-vendor-onboarding-audit. It records the feature status and safe implementation prerequisites; it does not claim either feature has been implemented.
+- Build and Playwright were NOT run for this documentation-only audit. No new QA run, deployment or live RBAC result is claimed. Run the existing build workflow and protected mobile (390x844) / desktop (1440x900) Playwright suites after the feature implementation. Add explicit Super Admin versus Owner/Manager/Cook/Waiter/Guest 403 tests for package actions and tests for lead intake, one-time invite redemption, tenant isolation, and the full setup wizard. Require 0 failed and 0 skipped.
+- Next implementation gate: provision and bind private R2 storage for release artifacts (without a paid-plan upgrade), then implement ZIP intake/validation and tests. In parallel, implement the partner-lead D1 schema, secured intake queue and tokenized self-onboarding wizard with additive migrations. Until those gates are met, both capabilities remain unavailable.
