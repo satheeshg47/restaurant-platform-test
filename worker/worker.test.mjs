@@ -714,7 +714,7 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
   assert.equal(sharedPinEnabled.status, 200)
   const enabledSettings = await sharedPinEnabled.json()
   assert.equal(enabledSettings.settings.shared_table_pin_enabled, true)
-  assert.match(enabledSettings.daily_shared_table_pin, /^\\d{6}$/)
+  assert.match(enabledSettings.daily_shared_table_pin, /^\d{6}$/)
   const sharedPinDisabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: false } })
   assert.equal(sharedPinDisabled.status, 200)
   const disabledSettings = await sharedPinDisabled.json()
