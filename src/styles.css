@@ -1109,3 +1109,6 @@
  .restaurant-bill-item-name small{font-size:7px!important}
 }
 .restaurant-bill-modal.print-width-58 .restaurant-bill-item-heading,.restaurant-bill-modal.print-width-58 .restaurant-bill-item-row{grid-template-columns:minmax(0,1fr) 22px 36px 48px}
+
+.restaurant-table-card>.restaurant-table-quick-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0}
+.restaurant-table-card>.restaurant-table-quick-actions button{width:100%;min-width:36px}

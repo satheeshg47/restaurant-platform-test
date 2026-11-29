@@ -705,7 +705,15 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
 
   const settings = await call('/restaurant/green-leaf-kitchen/settings', { accessToken: ownerAccess })
   assert.equal(settings.status, 200)
-  assert.equal((await settings.json()).settings.display_name, 'Green Leaf Kitchen')
+  const initialSettings = (await settings.json()).settings
+  assert.equal(initialSettings.display_name, 'Green Leaf Kitchen')
+  assert.equal(initialSettings.shared_table_pin_enabled, false)
+  const sharedPinEnabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: true } })
+  assert.equal(sharedPinEnabled.status, 200)
+  assert.equal((await sharedPinEnabled.json()).settings.shared_table_pin_enabled, true)
+  const sharedPinDisabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: false } })
+  assert.equal(sharedPinDisabled.status, 200)
+  assert.equal((await sharedPinDisabled.json()).settings.shared_table_pin_enabled, false)
 
   const saved = await call('/restaurant/green-leaf-kitchen/settings', {
     method: 'PATCH', accessToken: ownerAccess,

@@ -53,6 +53,11 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   })
   expect(ownerAudit.overflow).toBe(false)
   expect(ownerAudit.undersized).toEqual([])
+  if (viewport.width < 500) {
+    await bottomNav.getByRole('button', { name: 'More workspace options' }).click()
+    await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Settings' }).click()
+  } else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Settings' }).click()
+  await expect(ownerPage.getByRole('checkbox', { name: /Use one shared daily PIN for all tables/ })).not.toBeChecked()
   if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Tables' }).click()
   else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Tables & QR' }).click()
 
@@ -164,6 +169,11 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   await expect(billModal).toContainText('Masala Dosa')
   await expect(billModal).toContainText('Large')
   await expect(billModal).toContainText('Extra Ghee')
+  await expect(billModal.locator('.restaurant-bill-item-heading')).toContainText('Qty')
+  await expect(billModal.locator('.restaurant-bill-item-heading')).toContainText('Price')
+  await expect(billModal.locator('.restaurant-bill-item-heading')).toContainText('Amount')
+  await expect(billModal.locator('.restaurant-bill-footer')).toContainText('Thank you. Visit again!')
+  await expect(billModal).toContainText('Grand Total')
   await expect(billModal).toContainText('GSTIN: 29ABCDE1234F1Z5')
   await expect(billModal).toContainText('FSSAI License No: 11223344556677')
   await billModal.getByRole('combobox', { name: 'Thermal printer width' }).selectOption('80')

@@ -189,3 +189,8 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Authenticated browser QA #147 ran 36 cases: 33 passed, 3 failed, 0 skipped. The mobile owner workflow test found the More drawer scrim was layered above the fixed bottom bar, blocking navigation. The waiter layout audit found compact action buttons had 40px height but only 19–28px width because the grid items did not stretch. Both are fixed by raising the bottom bar above the scrim and setting each quick-action button to width:100% with border-box sizing.
 - The production visual-audit suite had two intentional preview-only staff tests using test.skip, which conflicts with the no-skips gate. Replaced those skips with an explicit production-environment assertion and return; preview role journeys remain fully exercised by the isolated Demo Bistro QA workflow.
 - Expanded Playwright coverage to assert the 30-day chart, custom date picker, zero horizontal overflow and >=36px targets on owner and waiter views.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Browser QA #148 reached 38 passing checks with 0 skips; the only remaining failure was the waiter action grid. `.restaurant-table-card>div` had higher CSS specificity than `.restaurant-table-quick-actions`, so the grid container was being rendered as flex and the buttons shrank to their text widths. Added a more specific grid rule and a 36px minimum width.
+- Added explicit UI checks for the owner shared-PIN setting being off by default, receipt column headings/footer/Grand Total, and API-level owner enable/disable round-tripping for the shared PIN feature.
