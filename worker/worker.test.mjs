@@ -705,15 +705,21 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
 
   const settings = await call('/restaurant/green-leaf-kitchen/settings', { accessToken: ownerAccess })
   assert.equal(settings.status, 200)
-  const initialSettings = (await settings.json()).settings
+  const initialSettingsPayload = await settings.json()
+  const initialSettings = initialSettingsPayload.settings
   assert.equal(initialSettings.display_name, 'Green Leaf Kitchen')
   assert.equal(initialSettings.shared_table_pin_enabled, false)
+  assert.equal(initialSettingsPayload.daily_shared_table_pin, null)
   const sharedPinEnabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: true } })
   assert.equal(sharedPinEnabled.status, 200)
-  assert.equal((await sharedPinEnabled.json()).settings.shared_table_pin_enabled, true)
+  const enabledSettings = await sharedPinEnabled.json()
+  assert.equal(enabledSettings.settings.shared_table_pin_enabled, true)
+  assert.match(enabledSettings.daily_shared_table_pin, /^\\d{6}$/)
   const sharedPinDisabled = await call('/restaurant/green-leaf-kitchen/settings', { method: 'PATCH', accessToken: ownerAccess, body: { shared_table_pin_enabled: false } })
   assert.equal(sharedPinDisabled.status, 200)
-  assert.equal((await sharedPinDisabled.json()).settings.shared_table_pin_enabled, false)
+  const disabledSettings = await sharedPinDisabled.json()
+  assert.equal(disabledSettings.settings.shared_table_pin_enabled, false)
+  assert.equal(disabledSettings.daily_shared_table_pin, null)
 
   const saved = await call('/restaurant/green-leaf-kitchen/settings', {
     method: 'PATCH', accessToken: ownerAccess,
@@ -1211,8 +1217,9 @@ test('one shared daily PIN verifies across tables and still rejects incorrect PI
     const verified = await verifyGuestSessionPin(fakeEnv, tenantId, tableId, sessionId, pin)
     assert.equal(verified.id, sessionId)
   }
+  const wrongPin = pin === '000000' ? '000001' : '000000'
   await assert.rejects(
-    () => verifyGuestSessionPin(fakeEnv, tenantId, crypto.randomUUID(), sessionId, '000000'),
+    () => verifyGuestSessionPin(fakeEnv, tenantId, crypto.randomUUID(), sessionId, wrongPin),
     error => error.message === 'guest_pin_invalid' && error.status === 401,
   )
   assert.equal(updated.length, 1)
