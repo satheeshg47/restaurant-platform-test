@@ -55,6 +55,12 @@ export default function UpdateCentre({ apiBaseUrl }: { apiBaseUrl: string }) {
   useEffect(() => { void refresh() }, [])
   const label = (value: string) => value.split('_').join(' ')
   return <div className="update-centre">
+    <section className="panel"><div className="panel-heading"><div><span className="eyebrow">PACKAGE INTAKE</span><h2>Upload application ZIP</h2><p>Super Admin only · 10 MB archive limit · 8 MB uncompressed · 100 files maximum.</p></div></div>
+      <input aria-label="Application ZIP package" type="file" accept=".zip,application/zip" onChange={event => setPackageFile(event.target.files?.[0] || null)} />
+      <div style={{display:'flex',justifyContent:'flex-end',marginTop:10}}><button className="button primary" onClick={() => void uploadPackage()} disabled={!packageFile || uploadingPackage}>{uploadingPackage ? 'Validating & uploading…' : 'Validate and upload ZIP'}</button></div>
+      {uploadMessage && <p role="status">{uploadMessage}</p>}
+      <div className="feature-note"><AlertTriangle size={16}/> Requires a private RELEASE_BUCKET R2 binding. ZIP files must use uncompressed (STORE) entries. Manifest file hashes and CRC values are verified. Upload does not approve or deploy a release.</div>
+    </section>
     <section className="panel">
       <div className="panel-heading"><div><span className="eyebrow">RELEASE PREFLIGHT</span><h2>Validate release manifest</h2><p>Check manifest structure and compatibility before package handling is enabled.</p></div></div>
       <textarea aria-label="Release manifest JSON" value={manifestText} onChange={event=>setManifestText(event.target.value)} placeholder="Paste release manifest JSON here…" style={{width:'100%',minHeight:180,boxSizing:'border-box',border:'1px solid #e1e5ed',borderRadius:9,padding:12,font:'11px ui-monospace, monospace',resize:'vertical'}} />
