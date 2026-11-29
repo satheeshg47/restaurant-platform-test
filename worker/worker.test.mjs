@@ -1,6 +1,8 @@
 import test, { before, beforeEach, afterEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import yazl from 'yazl'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
@@ -1224,4 +1226,57 @@ test('package upload endpoint fails closed without private R2 storage and reject
   const response = await call('/admin/releases/upload', { method: 'POST', accessToken: admin })
   assert.equal(response.status, 503)
   assert.equal((await response.json()).required_binding, 'RELEASE_BUCKET')
+})
+
+
+async function createStoredZip(entries) {
+  const archive = new yazl.ZipFile()
+  for (const [name, bytes] of entries) archive.addBuffer(Buffer.from(bytes), name, { compress: false })
+  const output = new Promise((resolve, reject) => {
+    const chunks = []
+    archive.outputStream.on('data', chunk => chunks.push(chunk))
+    archive.outputStream.on('end', () => resolve(Buffer.concat(chunks)))
+    archive.outputStream.on('error', reject)
+  })
+  archive.end()
+  return output
+}
+
+test('Super Admin ZIP import verifies archive structure, manifest hashes and stores a private release artifact', async () => {
+  const adminToken = await token(adminSubject, audience)
+  const file = Buffer.from('<h1>Restaurant app</h1>')
+  const manifest = {
+    schema_version: 1, app_key: 'restaurant', version: '9.8.7',
+    database_migration_version: 12,
+    files: [{ path: 'index.html', sha256: createHash('sha256').update(file).digest('hex'), size_bytes: file.length }],
+  }
+  const zip = await createStoredZip([['index.html', file], ['manifest.json', Buffer.from(JSON.stringify(manifest))]])
+  const objects = new Map()
+  const bucket = {
+    async put(key, value, options) { objects.set(key, { value: Buffer.from(value), options }) },
+    async delete(key) { objects.delete(key) },
+  }
+  const form = new FormData()
+  form.append('package', new File([zip], 'restaurant-release.zip', { type: 'application/zip' }))
+  const response = await worker.fetch(new Request('https://platform.test/api/admin/releases/upload', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + adminToken }, body: form,
+  }), { ...env, RELEASE_BUCKET: bucket })
+  assert.equal(response.status, 201, JSON.stringify(await response.clone().json()))
+  const result = await response.json()
+  assert.equal(result.release.version, '9.8.7')
+  assert.equal(result.deployment_authorized, false)
+  assert.equal(objects.size, 1)
+  assert.match([...objects.keys()][0], /^releases\/[0-9a-f-]+\/[a-f0-9]{64}\.zip$/)
+  assert.equal(db.prepare("SELECT count(*) AS n FROM application_releases WHERE version='9.8.7'").get().n, 1)
+
+  const badManifest = { ...manifest, version: '9.8.8', files: [{ ...manifest.files[0], sha256: '0'.repeat(64) }] }
+  const badZip = await createStoredZip([['index.html', file], ['manifest.json', Buffer.from(JSON.stringify(badManifest))]])
+  const badForm = new FormData()
+  badForm.append('package', new File([badZip], 'bad-release.zip', { type: 'application/zip' }))
+  const rejected = await worker.fetch(new Request('https://platform.test/api/admin/releases/upload', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + adminToken }, body: badForm,
+  }), { ...env, RELEASE_BUCKET: bucket })
+  assert.equal(rejected.status, 400)
+  assert.equal((await rejected.json()).error, 'package_file_hash_mismatch')
+  assert.equal(objects.size, 1)
 })
