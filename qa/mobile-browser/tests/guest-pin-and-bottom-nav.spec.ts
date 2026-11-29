@@ -40,7 +40,7 @@ test('guest QR ordering does not prompt for or submit a PIN when protection is d
   const placeOrder = page.getByRole('button', { name: /Place order/ })
   await expect(placeOrder).toBeEnabled()
   await placeOrder.click()
-  await expect(page.getByText(/Order #1/)).toBeVisible()
+  await expect(page.getByText('ORDER PLACED')).toBeVisible()
   expect(postedOrder).not.toBeNull()
   expect(postedOrder).not.toHaveProperty('guest_pin')
 })
