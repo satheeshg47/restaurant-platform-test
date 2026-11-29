@@ -1108,3 +1108,5 @@
 
 .restaurant-table-card>.restaurant-table-quick-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0}
 .restaurant-table-card>.restaurant-table-quick-actions button{width:100%;min-width:36px}
+
+.restaurant-shared-daily-pin{display:block;margin:8px 0 4px;font-size:26px;line-height:1.2;letter-spacing:.18em;font-weight:800;color:#2d315f;font-variant-numeric:tabular-nums}
