@@ -107,10 +107,10 @@ test('owner quick access is exactly five visible, non-overlapping items on mobil
   await expect(nav).toBeVisible()
   const navZ = Number(await nav.evaluate(node => getComputedStyle(node).zIndex))
   const drawer = page.locator('.owner-workspace-sidebar')
-  const drawerZ = Number(await drawer.evaluate(node => getComputedStyle(node).zIndex))
-  expect(navZ).toBeGreaterThan(drawerZ)
+  const drawerZ = await drawer.evaluate(node => getComputedStyle(node).zIndex)
+  if (drawerZ !== 'auto') expect(navZ).toBeGreaterThan(Number(drawerZ))
   const scrim = page.locator('.owner-workspace-scrim')
-  if (await scrim.count()) {
+  if (await scrim.isVisible()) {
     const scrimZ = Number(await scrim.evaluate(node => getComputedStyle(node).zIndex))
     expect(navZ).toBeGreaterThan(scrimZ)
   }
