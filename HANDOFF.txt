@@ -124,9 +124,13 @@ Deployment details:
 - Live Worker: restaurant-platform-test
 - URL: https://restaurant-platform-test.iamsatheeshgkotegar.workers.dev
 - Starting live version: v120
-- Cloudflare Workers Builds auto-deploy is enabled for main.
+- Release commit: a1e13935f1d1b7e01a3a1ba160d66d6053d977f5
+- Successful Cloudflare Workers Build: b40ecf17-2aaf-46e4-8f5a-5ec5b7d0eb03
+- First release deployment: Worker version v122, version ID f18a7db8-3e1d-4638-abce-780aba0cc7d3, deployment ID 694d0a3a-86a6-4285-a6e4-78670b96553e.
 - Build command: npm run build
 - Deploy command applies pending migrations to restaurant-platform and restaurant-platform-preview, then runs wrangler deploy.
-- Both remote migration ledgers were verified at 0011 before release, so this change has no pending migration to apply.
-- After squash merge, verify the new Cloudflare build/version and the read-only live-smoke run. Expected health endpoints: /api/health -> 200 and /api/ready -> 200.
-- Required squash-merge title prefix: [skip-demo-db-smoke]
+- Both remote D1 migration commands explicitly reported "No migrations to apply!" before the Worker upload. No migration or data reset/write was performed by this deployment.
+- Cloudflare Workers Builds auto-deploy is enabled for main. This post-deploy HANDOFF-only update may produce an identical no-code-change deployment; it does not change application logic or database bindings.
+- Health/readiness verification: check the read-only live-smoke workflow for /api/health -> 200 and /api/ready -> 200. If the GitHub push workflow is not emitted for the API-created commit, verify these two endpoints directly before declaring release complete.
+- The production demo-role smoke workflow remains skipped for commits whose title contains [skip-demo-db-smoke].
+- No Cloudflare plan upgrade; account remains on its existing standard usage model.
