@@ -7,7 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import worker from './index.ts'
 import { handleRestaurantDataExport } from './restaurant-export.ts'
 import { decryptTotpSecret, generateTotpCode, hashPassword } from './native-auth-crypto.ts'
-import { dailySharedGuestPin } from './guest-session-security.ts'
+import { dailySharedGuestPin, verifyGuestSessionPin } from './guest-session-security.ts'
 
 class Statement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = [] }
@@ -1147,4 +1147,73 @@ test('daily shared guest PIN is six digits and deterministic for the tenant busi
   const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
   assert.match(first, /^\d{6}$/)
   assert.equal(second, first)
+})
+
+
+test('guest QR ordering skips PIN verification when shared PIN protection is disabled', async () => {
+  const sessionId = crypto.randomUUID()
+  const tableId = crypto.randomUUID()
+  const openSession = {
+    id: sessionId,
+    guest_pin_hash: null,
+    guest_pin_expires_at: null,
+    guest_pin_attempts: 0,
+    shared_table_pin_enabled: 0,
+    timezone: 'Asia/Kolkata',
+  }
+  const fakeEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /restaurant_table_sessions/)
+        return { bind() { return this }, async first() { return openSession } }
+      },
+    },
+  }
+  const verified = await verifyGuestSessionPin(fakeEnv, tenantId, tableId, sessionId, undefined)
+  assert.equal(verified.id, sessionId)
+
+  const noOpenSession = {
+    ...fakeEnv,
+    DB: { prepare() { return { bind() { return this }, async first() { return null } } } },
+  }
+  await assert.rejects(
+    () => verifyGuestSessionPin(noOpenSession, tenantId, tableId, sessionId, undefined),
+    error => error.message === 'table_session_not_open' && error.status === 409,
+  )
+})
+
+test('one shared daily PIN verifies across tables and still rejects incorrect PINs', async () => {
+  const sessionId = crypto.randomUUID()
+  const openSession = {
+    id: sessionId,
+    guest_pin_hash: null,
+    guest_pin_expires_at: null,
+    guest_pin_attempts: 0,
+    shared_table_pin_enabled: 1,
+    timezone: 'Asia/Kolkata',
+  }
+  const pin = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  const updated = []
+  const fakeEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) { this.values = values; return this },
+          async first() { return openSession },
+          async run() { updated.push({ sql, values: this.values }); return { success: true } },
+        }
+      },
+    },
+  }
+  for (const tableId of [crypto.randomUUID(), crypto.randomUUID()]) {
+    const verified = await verifyGuestSessionPin(fakeEnv, tenantId, tableId, sessionId, pin)
+    assert.equal(verified.id, sessionId)
+  }
+  await assert.rejects(
+    () => verifyGuestSessionPin(fakeEnv, tenantId, crypto.randomUUID(), sessionId, '000000'),
+    error => error.message === 'guest_pin_invalid' && error.status === 401,
+  )
+  assert.equal(updated.length, 1)
 })
