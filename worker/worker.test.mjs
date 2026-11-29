@@ -1223,6 +1223,8 @@ test('partner lead intake is secret-protected, admin-only in the queue, and prov
   }
   assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenant.id).n, 2)
   assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenant.id).n, 1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenantId).n, 0, 'Existing tenants must not receive the new restaurant tables')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenantId).n, 0, 'Existing tenant menus must remain isolated')
   assert.equal(db.prepare("SELECT count(*) AS n FROM platform_owner_invitations WHERE tenant_id=? AND status='pending'").get(tenant.id).n, 1)
   assert.equal(db.prepare("SELECT status FROM partner_leads WHERE id=?").get(lead.id).status, 'converted')
   assert.deepEqual(demoWrites, [])
