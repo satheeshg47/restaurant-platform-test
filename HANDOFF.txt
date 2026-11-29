@@ -156,3 +156,7 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Build/API run #622 executed 212/214 unit tests and found two stale test expectations after the migration addition: readiness still expected migration 0010, and release preflight treated migration version 11 as future although the PostgreSQL migration chain now reaches 15.
 - Updated the readiness assertion to expect 0011_shared_daily_table_pin.sql and moved the intentionally unsupported future manifest version to 16. No production migration was run; only test assertions changed.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Build #623 passed API tests and applied all D1 migrations, then failed the PostgreSQL migration-chain assertion because .github/workflows/build.yml still hard-coded 14 tracked PostgreSQL migrations. The new migration 0015 correctly raised the chain to 15; updated the CI assertion to 15.
