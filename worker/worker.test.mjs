@@ -907,7 +907,7 @@ test('Super Admin can create a tenant, invite its owner and manage restaurant se
   })
   assert.equal(enabledSharedPin.status, 200)
   const sharedPin = (await enabledSharedPin.json()).daily_shared_table_pin
-  assert.match(sharedPin, /^\\d{6}$/)
+  assert.match(sharedPin, /^\d{6}$/)
   const sharedPinMissing = await call(guestVerifyPath, { method: 'POST', body: { session_id: session.id } })
   assert.equal(sharedPinMissing.status, 401)
   assert.equal((await sharedPinMissing.json()).error, 'guest_pin_required')
