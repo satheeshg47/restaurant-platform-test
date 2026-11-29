@@ -1027,3 +1027,59 @@
 
 .restaurant-ops-toolbar{flex-wrap:wrap}.restaurant-kitchen-card-top{flex-wrap:wrap;align-items:center;gap:8px}.restaurant-bill-actions{flex-wrap:wrap}
 @media(max-width:560px){.restaurant-ops-toolbar>div:first-child{flex:1 1 100%;min-width:0}.restaurant-ops-toolbar{justify-content:flex-start;gap:8px}.restaurant-bill-actions{justify-content:flex-start}.restaurant-bill-actions label{flex:1 1 100%}}
+
+/* Combined owner workspace and waiter-board compact layout */
+.owner-mobile-bottom-nav button{min-width:0;min-height:48px;padding:4px 1px;font-size:10px;touch-action:manipulation}
+.owner-mobile-bottom-nav button span{white-space:nowrap}
+.restaurant-table-list-head h3{display:flex;align-items:center;gap:8px}
+.restaurant-table-list-head h3 span{font-size:11px;font-weight:500;color:var(--muted)}
+.restaurant-table-list-head>button{min-height:40px;white-space:nowrap}
+.restaurant-table-form{animation:tableFormIn .18s ease-out}
+@keyframes tableFormIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.restaurant-table-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.restaurant-table-card{min-width:0;min-height:168px;align-content:start;grid-template-rows:auto auto auto 1fr auto}
+.restaurant-table-card.has-session{border-left:3px solid #5d55b4;background:linear-gradient(90deg,#f7f6ff 0,#fff 24%)}
+.restaurant-table-card .restaurant-ops-status.open{padding:4px 7px;border-radius:999px;background:#e9e8f8;color:#5146a8;font-weight:800;width:max-content;max-width:100%}
+.restaurant-table-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.restaurant-table-quick-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:40px;padding:4px 2px;border:0;border-radius:8px;background:#e9e8f8;color:#574eaa;font-size:9px;font-weight:800}
+.restaurant-table-quick-actions button.secondary{background:#f1f2f5;color:#687387}
+.restaurant-table-quick-actions button span{line-height:1}
+.waiter-queue-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:#e9e8f8;color:#5146a8;font-size:11px}
+.waiter-empty-line{padding:7px 10px!important;min-height:32px}
+.restaurant-report-presets{display:block;padding:10px;margin:12px 0}
+.restaurant-report-preset-row{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.restaurant-report-preset-row::-webkit-scrollbar{display:none}
+.restaurant-report-preset-row button{flex:1 0 auto;min-height:40px;padding:0 10px;border:1px solid var(--line,#e5e7eb);border-radius:999px;background:var(--surface,#fff);color:var(--text,#344054);font-size:11px;font-weight:700;white-space:nowrap}
+.restaurant-report-preset-row button.active,.restaurant-report-preset-row button:focus-visible{border-color:#655bc0;background:#f2f0ff;color:#5146a8}
+.restaurant-report-custom{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding-top:12px}
+.restaurant-report-custom label{display:grid;gap:5px;flex:1;min-width:120px;font-size:11px;font-weight:700}
+.restaurant-report-custom input{min-height:40px;border:1px solid var(--line,#d0d5dd);border-radius:8px;padding:8px}
+.restaurant-sales-chart-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.restaurant-sales-chart-heading strong{font-size:12px;color:#5146a8}
+.restaurant-sales-chart-svg{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
+.restaurant-sales-area{fill:#e9e8f8;opacity:.85}
+.restaurant-sales-line{fill:none;stroke:#655bc0;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.restaurant-sales-point{fill:#655bc0;stroke:#fff;stroke-width:2;cursor:pointer;outline:none}
+.restaurant-sales-chart-axis{display:flex;justify-content:space-between;color:var(--muted,#667085);font-size:10px}
+.restaurant-bill-modal{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;max-width:min(420px,100%)}
+.restaurant-bill-invoice{font-size:11px;line-height:1.4}
+.restaurant-bill-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;font-size:11px}
+.restaurant-bill-line>span:first-child{min-width:0;overflow-wrap:anywhere}
+.restaurant-bill-line>b,.restaurant-bill-line>span:last-child{white-space:nowrap;text-align:right}
+.restaurant-bill-line.total{font-size:14px;font-weight:900;border-top:1px dashed #667085}
+@media(max-width:760px){
+ .owner-mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));padding-inline:3px}
+ .owner-mobile-bottom-nav button{min-height:48px;font-size:9px}
+ .restaurant-report-preset-row{gap:4px}
+ .restaurant-report-preset-row button{padding-inline:8px;font-size:10px}
+ .restaurant-table-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .restaurant-table-card{padding:9px;gap:6px;min-height:174px}
+ .restaurant-table-quick-actions{gap:4px}
+ .restaurant-table-quick-actions button{min-height:40px;font-size:8px}
+}
+@media print{
+ .restaurant-bill-modal{width:100%!important;max-width:100%!important;margin:0!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important}
+ .restaurant-bill-heading{display:none!important}
+ .restaurant-bill-line{grid-template-columns:minmax(0,1fr) auto!important;font-size:10px!important;padding:3px 0!important}
+ .restaurant-bill-line.total{font-size:13px!important;font-weight:900!important}
+}

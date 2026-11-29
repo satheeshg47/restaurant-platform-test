@@ -39,6 +39,7 @@ export default function RestaurantTables({ initialSlug = '' }: { initialSlug?: s
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   const [creating,setCreating] = useState(false)
+  const [addTableOpen,setAddTableOpen] = useState(false)
   const [createError,setCreateError] = useState('')
   const [label,setLabel] = useState('')
   const [number,setNumber] = useState('')
@@ -98,7 +99,7 @@ export default function RestaurantTables({ initialSlug = '' }: { initialSlug?: s
       const url=window.location.origin+'/r/'+encodeURIComponent(endpoint)+'/'+encodeURIComponent(payload.qr_token)
       const newTable:TableRecord={...payload.table,table_number:payload.table.table_number??(kind==='dine_in'&&number.trim()?Number(number):null),label:payload.table.label||cleanLabel,table_type:payload.table.table_type||kind,active:payload.table.active!==false,session_id:null,opened_at:null,guest_count:null,open_requests:0,qr_url:payload.table.qr_url||url}
       setTables(current=>[newTable,...current.filter(item=>item.id!==newTable.id)])
-      setState('ready'); setCreated({label:newTable.label,url}); setLabel(''); setNumber(''); setCreateError('')
+      setState('ready'); setCreated({label:newTable.label,url}); setLabel(''); setNumber(''); setCreateError(''); setAddTableOpen(false)
       void request('/tables').then(refreshed=>{if(Array.isArray(refreshed.tables))setTables(refreshed.tables)}).catch(()=>{})
     } catch(e) { setCreateError(e instanceof Error?e.message:'Could not create table. Please try again.') }
     finally { setCreating(false) }
@@ -144,31 +145,20 @@ export default function RestaurantTables({ initialSlug = '' }: { initialSlug?: s
     {state==='auth'&&<div className="restaurant-inline-error"><AlertCircle size={16}/>Owner sign-in required.</div>}
     {state==='forbidden'&&<div className="restaurant-inline-error"><AlertCircle size={16}/>Owner or manager access required.</div>}
     {error&&<p className="restaurant-table-message" role="status">{error}</p>}
-    <form className="restaurant-table-form" onSubmit={createTable} noValidate style={{boxSizing:'border-box',width:'100%',padding:'14px',marginTop:0,marginBottom:'14px',display:'flex',flexDirection:'column',gap:'10px'}}>
+
+    {created&&<div className="restaurant-qr-backdrop" role="presentation" onClick={()=>setCreated(null)}><section className="restaurant-qr-issued" role="dialog" aria-modal="true" aria-label={`QR code for ${created.label}`} onClick={event=>event.stopPropagation()}><div className="restaurant-qr-title"><QrCode size={18}/><b>{created.persistent?'Table QR code':'New guest QR link issued'}: {created.label}</b><button type="button" className="restaurant-qr-close" onClick={()=>setCreated(null)} aria-label="Close QR dialog"><X size={19}/></button></div><p>{created.persistent?'This demo QR can be reopened from the table list at any time.':'This secure token is shown only once. Save or print this QR now.'}</p><div className="restaurant-qr-print-card"><div className="restaurant-qr-print-brand">SCAN TO VIEW MENU</div>{qrImage?<img className="restaurant-qr-image" src={qrImage} alt={`Guest menu QR code for ${created.label}`}/>:<div className="restaurant-qr-image-placeholder">{qrError||"Generating QR code…"}</div>}<b>{created.label}</b><small>Scan with your phone camera to open the menu</small></div><div className="restaurant-qr-url">{created.url}</div>{qrError&&<p role="status">{qrError}</p>}<div className="restaurant-qr-actions"><button type="button" className="button secondary" onClick={()=>void copy(created.url)}><Copy size={15}/>Copy link</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!qrImage}><QrCode size={15}/>Print table QR</button><a className="button secondary" href={created.url} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open guest menu</a></div></section></div>}
+    <div className="restaurant-table-list-head"><h3>Restaurant tables <span>{tables.length} records</span></h3><button type="button" className="button primary small" onClick={()=>setAddTableOpen(value=>!value)} aria-expanded={addTableOpen}><Plus size={15}/>{addTableOpen?'Cancel':'Add table'}</button></div>
+    {addTableOpen&&<form className="restaurant-table-form" onSubmit={createTable} noValidate style={{boxSizing:'border-box',width:'100%',padding:'14px',marginTop:'10px',marginBottom:'14px',display:'flex',flexDirection:'column',gap:'10px'}}>
       <h3 style={{display:'flex',alignItems:'center',gap:'7px',margin:'0 0 2px',fontSize:'16px'}}><Plus size={17}/> Add a table</h3>
-      <label style={fieldLabelStyle}>Table label
-        <input style={fieldStyle} value={label} onChange={e=>{setLabel(e.target.value);if(createError)setCreateError('')}} placeholder="e.g. Table 01 or Takeaway" maxLength={80} required aria-invalid={Boolean(createError&&!label.trim())}/>
-      </label>
+      <label style={fieldLabelStyle}>Table label<input style={fieldStyle} value={label} onChange={e=>{setLabel(e.target.value);if(createError)setCreateError('')}} placeholder="e.g. Table 01 or Takeaway" maxLength={80} required aria-invalid={Boolean(createError&&!label.trim())}/></label>
       <div className="restaurant-table-form-row" style={{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'10px',width:'100%'}}>
-        <label style={{...fieldLabelStyle,flex:kind==='dine_in'?'6 1 0':'1 1 100%',width:kind==='dine_in'?'60%':'100%'}}>
-          Type
-          <select style={{...fieldStyle,appearance:'auto'}} value={kind} onChange={e=>{setKind(e.target.value as 'dine_in'|'takeaway');setCreateError('')}}>
-            <option value="dine_in">Dine-in</option><option value="takeaway">Takeaway</option>
-          </select>
-        </label>
-        {kind==='dine_in'&&<label style={{...fieldLabelStyle,flex:'4 1 0',width:'40%'}}>
-          Table number
-          <input style={{...fieldStyle,background:'#FFFFFF'}} type="number" min="1" max="9999" step="1" inputMode="numeric" value={number} onChange={e=>{setNumber(e.target.value);if(createError)setCreateError('')}} placeholder="Optional"/>
-        </label>}
+        <label style={{...fieldLabelStyle,flex:kind==='dine_in'?'6 1 0':'1 1 100%',width:kind==='dine_in'?'60%':'100%'}}>Type<select style={{...fieldStyle,appearance:'auto'}} value={kind} onChange={e=>{setKind(e.target.value as 'dine_in'|'takeaway');setCreateError('')}}><option value="dine_in">Dine-in</option><option value="takeaway">Takeaway</option></select></label>
+        {kind==='dine_in'&&<label style={{...fieldLabelStyle,flex:'4 1 0',width:'40%'}}>Table number<input style={{...fieldStyle,background:'#FFFFFF'}} type="number" min="1" max="9999" step="1" inputMode="numeric" value={number} onChange={e=>{setNumber(e.target.value);if(createError)setCreateError('')}} placeholder="Optional"/></label>}
       </div>
       {createError&&<p className="restaurant-inline-error" role="alert" style={{margin:0,padding:'9px 10px',borderRadius:'7px',display:'flex',alignItems:'flex-start',gap:'7px',lineHeight:1.4}}><AlertCircle size={15} style={{flexShrink:0,marginTop:'1px'}}/>{createError}</p>}
-      <button type="submit" className="button primary restaurant-table-create-button" disabled={creating||busy||!endpoint} aria-busy={creating} style={{width:'100%',minHeight:'42px',marginTop:'1px',justifyContent:'center'}}>
-        {creating?<><RefreshCw size={15} className="owner-comms-spin"/>Creating table…</>:'Create table & issue QR link'}
-      </button>
+      <div style={{display:'flex',gap:'8px'}}><button type="button" className="button secondary" onClick={()=>{setAddTableOpen(false);setCreateError('')}} style={{minHeight:'42px'}}>Cancel</button><button type="submit" className="button primary restaurant-table-create-button" disabled={creating||busy||!endpoint} aria-busy={creating} style={{flex:1,minHeight:'42px',justifyContent:'center'}}>{creating?<><RefreshCw size={15} className="owner-comms-spin"/>Creating table…</>:'Create table & issue QR link'}</button></div>
       {!endpoint&&<p className="restaurant-table-hint" style={{margin:0}}>Select a restaurant workspace before creating tables.</p>}
-    </form>
-    {created&&<div className="restaurant-qr-backdrop" role="presentation" onClick={()=>setCreated(null)}><section className="restaurant-qr-issued" role="dialog" aria-modal="true" aria-label={`QR code for ${created.label}`} onClick={event=>event.stopPropagation()}><div className="restaurant-qr-title"><QrCode size={18}/><b>{created.persistent?'Table QR code':'New guest QR link issued'}: {created.label}</b><button type="button" className="restaurant-qr-close" onClick={()=>setCreated(null)} aria-label="Close QR dialog"><X size={19}/></button></div><p>{created.persistent?'This demo QR can be reopened from the table list at any time.':'This secure token is shown only once. Save or print this QR now.'}</p><div className="restaurant-qr-print-card"><div className="restaurant-qr-print-brand">SCAN TO VIEW MENU</div>{qrImage?<img className="restaurant-qr-image" src={qrImage} alt={`Guest menu QR code for ${created.label}`}/>:<div className="restaurant-qr-image-placeholder">{qrError||"Generating QR code…"}</div>}<b>{created.label}</b><small>Scan with your phone camera to open the menu</small></div><div className="restaurant-qr-url">{created.url}</div>{qrError&&<p role="status">{qrError}</p>}<div className="restaurant-qr-actions"><button type="button" className="button secondary" onClick={()=>void copy(created.url)}><Copy size={15}/>Copy link</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!qrImage}><QrCode size={15}/>Print table QR</button><a className="button secondary" href={created.url} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open guest menu</a></div></section></div>}
-    <div className="restaurant-table-list-head"><h3>Restaurant tables</h3><span>{tables.length} records</span></div>
+    </form>}
     {state==='ready'&&tables.length===0&&<div className="restaurant-table-empty"><Table2 size={22}/><b>No tables yet</b><span>Create the first dine-in or takeaway table above.</span></div>}
     <div className="restaurant-table-list">{tables.map(table=><article className="restaurant-table-row" key={table.id}>
       <div className="restaurant-table-card-header">

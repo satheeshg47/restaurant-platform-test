@@ -120,3 +120,14 @@ AUTONOMOUS EXECUTION SAFETY
 - Keep DB and DEMO_DB strictly separate.
 - Never casually reset or wipe production DB or existing Demo Bistro DEMO_DB.
 - Never record secret values in Git, issues, logs, or this handoff.
+
+
+2026-11-29 COMBINED UI RELEASE WORK
+- Started implementation on existing PR #122 branch from verified head 0180fc5f011000785d4e1ee800cc798aaae93a6b.
+- Updated owner bottom navigation to Menu / Tables / Kitchen / Reports / More; Support remains accessible in the More drawer (workspace sidebar).
+- Collapsed Add table form by default and added an expandable form with cancel and auto-collapse after successful creation.
+- Reordered waiter queues to Guest requests, Ready to serve, then Tables. Active table cards now use compact accessible PIN/Bill/Pay/Close actions and an active-session accent.
+- Reworked Reports date controls into quick presets and a custom From/To range; added a lightweight responsive SVG Last 30 Days sales chart sourced from the reports endpoint.
+- Applied compact receipt typography and aligned amount columns to the customer bill view/print layout, preserving existing tax and invoice calculations.
+- IMPORTANT: Daily shared table PIN is NOT implemented in this commit. It needs a secure shared daily PIN generation/storage design and regression tests before enabling; existing per-session PIN and QR validation are intentionally unchanged. Do not represent this feature as complete.
+- CI has not yet run against these UI changes. Wait for Build and test and authenticated mobile/desktop Playwright QA before merge/deploy. Production DB and Demo Bistro DEMO_DB were not accessed or modified.

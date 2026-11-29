@@ -150,8 +150,8 @@ export default function OwnerPortal({ accessToken, apiBaseUrl = '/api', onSignOu
         <button className={activeTool === 'menu' ? 'active' : ''} onClick={() => setActiveTool('menu')}><Utensils size={19}/><span>Menu</span></button>
         <button className={activeTool === 'tables' ? 'active' : ''} onClick={() => setActiveTool('tables')}><QrCode size={19}/><span>Tables</span></button>
         <button className={activeTool === 'operations' ? 'active' : ''} onClick={() => setActiveTool('operations')}><ChefHat size={19}/><span>Kitchen</span></button>
-        <button className={activeTool === 'support' ? 'active' : ''} onClick={() => setActiveTool('support')}><MessageCircle size={19}/><span>Support</span></button>
-        <button onClick={() => setMobileNavOpen(true)}><MoreHorizontal size={19}/><span>More</span></button>
+        <button className={activeTool === 'reports' ? 'active' : ''} onClick={() => setActiveTool('reports')}><BarChart3 size={19}/><span>Reports</span></button>
+        <button className={mobileNavOpen ? 'active' : ''} onClick={() => setMobileNavOpen(true)} aria-label="More workspace options"><MoreHorizontal size={19}/><span>More</span></button>
       </nav>
     </section>}
   </div>
