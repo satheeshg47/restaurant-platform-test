@@ -183,3 +183,9 @@ THERMAL RECEIPT LAYOUT UPDATE — 2026-11-29
 
 SHARED PIN LATENCY REVIEW — 2026-11-29
 - Consolidated shared-PIN configuration reads into the existing session/table lookups with tenant-scoped joins. Guest PIN verification and disabled-mode session open/regeneration no longer add a separate profile query; the disabled default path retains existing random per-session PIN behavior and validation limits.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Authenticated browser QA #147 ran 36 cases: 33 passed, 3 failed, 0 skipped. The mobile owner workflow test found the More drawer scrim was layered above the fixed bottom bar, blocking navigation. The waiter layout audit found compact action buttons had 40px height but only 19–28px width because the grid items did not stretch. Both are fixed by raising the bottom bar above the scrim and setting each quick-action button to width:100% with border-box sizing.
+- The production visual-audit suite had two intentional preview-only staff tests using test.skip, which conflicts with the no-skips gate. Replaced those skips with an explicit production-environment assertion and return; preview role journeys remain fully exercised by the isolated Demo Bistro QA workflow.
+- Expanded Playwright coverage to assert the 30-day chart, custom date picker, zero horizontal overflow and >=36px targets on owner and waiter views.

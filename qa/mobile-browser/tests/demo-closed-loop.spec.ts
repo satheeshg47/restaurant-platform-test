@@ -42,6 +42,17 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Reports' }).click()
   else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Reports' }).click()
   for (const preset of ['Today', '2D', '3D', '7D', '1M', '📅 Custom']) await expect(ownerPage.getByRole('button', { name: preset })).toBeVisible()
+  await expect(ownerPage.getByRole('heading', { name: 'Last 30 Days Sales' })).toBeVisible()
+  await ownerPage.getByRole('button', { name: '📅 Custom' }).click()
+  await expect(ownerPage.locator('.restaurant-report-custom input[type="date"]')).toHaveCount(2)
+  await ownerPage.locator('.restaurant-report-custom').getByRole('button', { name: 'Apply' }).click()
+  const ownerAudit = await ownerPage.evaluate(() => {
+    const root=document.documentElement
+    const targets=[...document.querySelectorAll<HTMLElement>('.owner-mobile-bottom-nav button,.restaurant-report-preset-row button,.restaurant-table-list-head button')].filter(el=>getComputedStyle(el).display!=='none')
+    return {overflow:root.scrollWidth>innerWidth+2,undersized:targets.filter(el=>{const r=el.getBoundingClientRect();return r.width<36||r.height<36}).map(el=>el.innerText)}
+  })
+  expect(ownerAudit.overflow).toBe(false)
+  expect(ownerAudit.undersized).toEqual([])
   if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Tables' }).click()
   else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Tables & QR' }).click()
 
@@ -134,6 +145,13 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(waiterQueueOrder[0]).toBeGreaterThanOrEqual(0)
   expect(waiterQueueOrder[0]).toBeLessThan(waiterQueueOrder[1])
   expect(waiterQueueOrder[1]).toBeLessThan(waiterQueueOrder[2])
+  const waiterAudit = await waiterPage.evaluate(() => {
+    const root=document.documentElement
+    const targets=[...document.querySelectorAll<HTMLElement>('.restaurant-table-quick-actions button')].filter(el=>getComputedStyle(el).display!=='none')
+    return {overflow:root.scrollWidth>innerWidth+2,undersized:targets.filter(el=>{const r=el.getBoundingClientRect();return r.width<36||r.height<36}).map(el=>el.innerText)}
+  })
+  expect(waiterAudit.overflow).toBe(false)
+  expect(waiterAudit.undersized).toEqual([])
   const openTableCard = waiterPage.locator('.restaurant-table-card').filter({ has: waiterPage.getByText(tableOne.label, { exact: true }) })
   for (const action of [/Regenerate guest PIN for/,/View or print bill for/,/Record payment for/,/Close session for/]) await expect(openTableCard.getByRole('button', { name: action })).toBeVisible()
   const billApi = await api(waiterPage, 'GET', '/api/restaurant/' + DEMO_SLUG + '/waiter/sessions/' + sessionOne.id + '/bill')

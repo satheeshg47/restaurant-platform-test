@@ -816,7 +816,7 @@
  .owner-workspace{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
  .owner-workspace-heading{gap:10px}
  .owner-workspace-back{min-height:38px;white-space:nowrap}
- .owner-mobile-bottom-nav{position:fixed;z-index:42;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e8ebf2;box-shadow:0 -8px 28px #1b29400d}
+ .owner-mobile-bottom-nav{position:fixed;z-index:72;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e8ebf2;box-shadow:0 -8px 28px #1b29400d}
  .owner-mobile-bottom-nav button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:48px;border:0;background:transparent;color:#8590a2;font-size:10px;font-weight:700;border-radius:10px}
  .owner-mobile-bottom-nav button.active{color:#5c50cb;background:#f2f0ff}
  .owner-mobile-bottom-nav button:active{transform:scale(.96)}
@@ -1041,7 +1041,7 @@
 .restaurant-table-card.has-session{border-left:3px solid #5d55b4;background:linear-gradient(90deg,#f7f6ff 0,#fff 24%)}
 .restaurant-table-card .restaurant-ops-status.open{padding:4px 7px;border-radius:999px;background:#e9e8f8;color:#5146a8;font-weight:800;width:max-content;max-width:100%}
 .restaurant-table-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.restaurant-table-quick-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:40px;padding:4px 2px;border:0;border-radius:8px;background:#e9e8f8;color:#574eaa;font-size:9px;font-weight:800}
+.restaurant-table-quick-actions button{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:40px;padding:4px 2px;border:0;border-radius:8px;background:#e9e8f8;color:#574eaa;font-size:9px;font-weight:800}
 .restaurant-table-quick-actions button.secondary{background:#f1f2f5;color:#687387}
 .restaurant-table-quick-actions button span{line-height:1}
 .waiter-queue-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:#e9e8f8;color:#5146a8;font-size:11px}
