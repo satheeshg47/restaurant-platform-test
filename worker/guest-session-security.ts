@@ -16,23 +16,25 @@ export async function dailySharedGuestPin(env: Env, tenantId: string, timezone =
   return String(value).padStart(6, '0')
 }
 
-export async function verifyGuestSessionPin(env: Env, tenantId: string, tableId: string, sessionId: string, pin: unknown) {
-  if (!UUID.test(sessionId) || typeof pin !== 'string' || !/^\d{6}$/.test(pin)) {
-    throw Object.assign(new Error('guest_pin_required'), { status: 401 })
-  }
+export async function verifyGuestSessionPin(env: Env, tenantId: string, tableId: string, sessionId: string, pin?: unknown) {
+  if (!UUID.test(sessionId)) throw Object.assign(new Error('invalid_session'), { status: 400 })
   const session = await env.DB.prepare(
     "SELECT s.id,s.guest_pin_hash,s.guest_pin_expires_at,s.guest_pin_attempts,COALESCE(p.shared_table_pin_enabled,0) AS shared_table_pin_enabled,p.timezone FROM restaurant_table_sessions s LEFT JOIN restaurant_profiles p ON p.tenant_id=s.tenant_id WHERE s.tenant_id=? AND s.table_id=? AND s.id=? AND s.status='open' LIMIT 1",
   ).bind(tenantId, tableId, sessionId).first<{id:string;guest_pin_hash:string|null;guest_pin_expires_at:string|null;guest_pin_attempts:number;shared_table_pin_enabled:number;timezone:string|null}>()
   if (!session) throw Object.assign(new Error('table_session_not_open'), { status: 409 })
-  if (!session.guest_pin_expires_at) throw Object.assign(new Error('guest_pin_not_set'), { status: 409 })
-  if (Date.parse(session.guest_pin_expires_at) <= Date.now()) throw Object.assign(new Error('guest_pin_expired'), { status: 410 })
-  if (Number(session.guest_pin_attempts) >= 10) throw Object.assign(new Error('guest_pin_locked'), { status: 429 })
+
+  // A valid table QR token plus an open table session is sufficient when PIN
+  // protection is off. This keeps normal guest ordering independent of staff.
   const sharedEnabled = Number(session.shared_table_pin_enabled || 0) === 1
-  const expected = sharedEnabled
-    ? await hashGuestPin('shared:' + tenantId, await dailySharedGuestPin(env, tenantId, session.timezone || 'Asia/Kolkata'))
-    : await hashGuestPin(sessionId, pin)
-  const supplied = sharedEnabled ? await hashGuestPin('shared:' + tenantId, pin) : expected
-  if (supplied !== (sharedEnabled ? expected : session.guest_pin_hash)) {
+  if (!sharedEnabled) return session
+
+  if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) {
+    throw Object.assign(new Error('guest_pin_required'), { status: 401 })
+  }
+  if (Number(session.guest_pin_attempts) >= 10) throw Object.assign(new Error('guest_pin_locked'), { status: 429 })
+  const expected = await hashGuestPin('shared:' + tenantId, await dailySharedGuestPin(env, tenantId, session.timezone || 'Asia/Kolkata'))
+  const supplied = await hashGuestPin('shared:' + tenantId, pin)
+  if (supplied !== expected) {
     await env.DB.prepare('UPDATE restaurant_table_sessions SET guest_pin_attempts=MIN(10,guest_pin_attempts+1) WHERE tenant_id=? AND id=? AND status=\'open\'')
       .bind(tenantId, sessionId).run()
     throw Object.assign(new Error('guest_pin_invalid'), { status: 401 })
