@@ -30,6 +30,7 @@ export interface Env {
   ENVIRONMENT?: string
   DEMO_OWNER_LOGIN_ID?: string
   DEMO_ADMIN_LOGIN_ID?: string
+  AUTH_LOGIN_TEST_LIMIT?: string
 }
 
 export interface Identity {
