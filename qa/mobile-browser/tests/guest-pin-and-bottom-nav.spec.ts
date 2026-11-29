@@ -84,12 +84,15 @@ test('owner quick access is exactly five visible, non-overlapping items on mobil
       left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
       width: rect.width, height: rect.height,
       labelHeight: label?.getBoundingClientRect().height || 0,
+      labelWidth: label?.getBoundingClientRect().width || 0,
       labelScrollHeight: label?.scrollHeight || 0,
+      labelScrollWidth: label?.scrollWidth || 0,
+      iconCount: node.querySelectorAll('svg').length,
       whiteSpace: labelStyle?.whiteSpace || '',
     }
   }))
-  expect(metrics.every(item => item.height >= 44 && item.width > 0)).toBeTruthy()
-  expect(metrics.every(item => item.labelScrollHeight <= item.labelHeight + 1 && item.whiteSpace === 'nowrap')).toBeTruthy()
+  expect(metrics.every(item => item.height >= 44 && item.width >= 44)).toBeTruthy()
+  expect(metrics.every(item => item.labelScrollHeight <= item.labelHeight + 1 && item.labelScrollWidth <= item.labelWidth + 1 && item.iconCount === 1 && item.whiteSpace === 'nowrap')).toBeTruthy()
   for (let index = 1; index < metrics.length; index++) {
     expect(metrics[index].left).toBeGreaterThanOrEqual(metrics[index - 1].right - 1)
   }
