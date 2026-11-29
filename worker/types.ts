@@ -16,9 +16,13 @@ export interface D1Database {
   batch<T = D1Result<never>>(statements: D1Statement[]): Promise<T[]>
 }
 
+export interface R2Bucket { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream | string | Blob, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown>; delete(key: string): Promise<void> }
+
 export interface Env {
   DB: D1Database
   DEMO_DB?: D1Database
+  RELEASE_BUCKET?: R2Bucket
+  PARTNER_INGEST_SECRET?: string
   ASSETS: { fetch(request: Request): Promise<Response> }
   OIDC_ISSUER?: string
   OIDC_AUDIENCE?: string
