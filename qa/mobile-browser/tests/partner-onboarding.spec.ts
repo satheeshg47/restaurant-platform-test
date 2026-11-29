@@ -4,6 +4,7 @@ import { api, signIn, createContextPage, QA_CREDENTIALS } from '../demo-helpers'
 test('Super Admin partner lead invite, self-onboarding and ZIP intake controls work on mobile and desktop', async ({ page, browser }, testInfo) => {
   const admin = await signIn(page, QA_CREDENTIALS.admin)
   expect(admin.is_admin).toBe(true)
+  await page.goto('/')
   const viewport = testInfo.project.use.viewport as { width: number; height: number }
   const nav = async (label: string) => {
     if (viewport.width < 500) {
@@ -13,13 +14,14 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
     await page.locator('.sidebar nav .nav-item').filter({ hasText: label }).first().click()
   }
 
+  const unique = Date.now().toString()
   const sourceLead = {
-    business_name: 'QA Partner Cafe ' + viewport.width,
-    instagram_handle: 'qa.partner.' + viewport.width,
+    business_name: 'QA Partner Cafe ' + viewport.width + ' ' + unique,
+    instagram_handle: 'qa.partner.' + viewport.width + '.' + unique,
     phone: '+919876543210',
     city: 'Bengaluru',
     outreach_channel: 'instagram',
-    source_ref: 'playwright-' + viewport.width,
+    source_ref: 'playwright-' + viewport.width + '-' + unique,
   }
   const intake = await page.evaluate(async lead => {
     const response = await fetch('/api/integrations/partner-leads', {
