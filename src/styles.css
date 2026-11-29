@@ -1090,3 +1090,22 @@
 .restaurant-settings-toggle span{display:grid;gap:4px}
 .restaurant-settings-toggle b{font-size:13px}
 .restaurant-settings-toggle small,.restaurant-settings-note{font-size:11px;line-height:1.5;color:var(--muted,#667085)}
+
+/* Receipt columns model the compact thermal layout in the supplied sample */
+.restaurant-bill-item-heading,.restaurant-bill-item-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 44px 58px;gap:4px;align-items:start}
+.restaurant-bill-item-heading{margin-top:8px;padding:5px 0;border-top:1px dashed #667085;border-bottom:1px solid #667085;font-size:9px;font-weight:900}
+.restaurant-bill-item-heading span:not(:first-child),.restaurant-bill-item-row>span:not(:first-child),.restaurant-bill-item-row>b{text-align:right;white-space:nowrap}
+.restaurant-bill-item-row{padding:5px 0;border-bottom:1px dotted #d0d5dd;font-size:10px}
+.restaurant-bill-item-name{min-width:0;overflow-wrap:anywhere}
+.restaurant-bill-item-name small{display:block;font-size:8px;color:#667085}
+.restaurant-bill-footer{padding-top:12px;text-align:center;font-size:11px;font-weight:900}
+@media print{
+ @page{margin:2mm}
+ .restaurant-bill-modal.print-width-58{width:54mm!important;max-width:54mm!important}
+ .restaurant-bill-modal.print-width-80{width:76mm!important;max-width:76mm!important}
+ .restaurant-bill-item-heading,.restaurant-bill-item-row{grid-template-columns:minmax(0,1fr) 22px 36px 48px!important;gap:3px!important}
+ .restaurant-bill-item-heading{font-size:8px!important}
+ .restaurant-bill-item-row{font-size:9px!important}
+ .restaurant-bill-item-name small{font-size:7px!important}
+}
+.restaurant-bill-modal.print-width-58 .restaurant-bill-item-heading,.restaurant-bill-modal.print-width-58 .restaurant-bill-item-row{grid-template-columns:minmax(0,1fr) 22px 36px 48px}

@@ -172,3 +172,10 @@ QA COVERAGE AND LIVE READINESS UPDATE — 2026-11-29
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Build #625 API tests failed only in the new daily PIN test because the JavaScript regular expression was over-escaped (`/^\\d{6}$/`) and therefore matched a literal backslash rather than six digits. Corrected the regex in the worker test and Playwright test.
 - Refined the owner bottom-nav handlers to close the More drawer after selecting a primary destination; empty waiter queues now collapse to a single compact status line. Added styling for the shared-PIN owner toggle.
+
+
+THERMAL RECEIPT LAYOUT UPDATE — 2026-11-29
+- Reworked bill item presentation to aligned Item / Qty / Price / Amount columns, deriving unit price from the stored line total and quantity without changing financial calculations.
+- Added receipt-style customer name line, date/time, dine-in/table and bill number metadata, round-off and bold Grand Total for non-invoice receipts, and a thank-you footer. GST invoice totals remain exact and unrounded.
+- Added 58mm and 80mm print-width-specific receipt column sizing and printer margins.
+- Moved waiter summary counters below the two priority queues so guest requests and ready-to-serve remain the first live work areas.
