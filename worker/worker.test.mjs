@@ -131,12 +131,13 @@ async function token(subject, aud, claims = {}) {
     .sign(privateKey)
 }
 
-async function call(path, { method = 'GET', accessToken, idToken, body, cookie, origin } = {}) {
+async function call(path, { method = 'GET', accessToken, idToken, body, cookie, origin, partnerSecret } = {}) {
   const headers = new Headers({ Accept: 'application/json' })
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (idToken) headers.set('X-OIDC-ID-Token', idToken)
   if (cookie) headers.set('Cookie', cookie)
   if (origin) headers.set('Origin', origin)
+  if (partnerSecret) headers.set('X-Partner-Secret', partnerSecret)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   return worker.fetch(new Request(`https://platform.test/api${path}`, {
     method,
@@ -1148,4 +1149,78 @@ test('daily shared guest PIN is six digits and deterministic for the tenant busi
   const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
   assert.match(first, /^\d{6}$/)
   assert.equal(second, first)
+})
+
+
+test('partner lead intake is secret-protected, admin-only in the queue, and provisions an isolated self-onboarding tenant', async () => {
+  env.PARTNER_INGEST_SECRET = 'runner-secret-for-tests'
+  const demoWrites = []
+  env.DEMO_DB = { prepare(sql) { demoWrites.push(sql); throw new Error('DEMO_DB must never be accessed by partner onboarding') } }
+
+  const rejected = await call('/integrations/partner-leads', {
+    method: 'POST', body: { business_name: 'Harbor Cafe', city: 'Bengaluru', outreach_channel: 'instagram' }, partnerSecret: 'wrong',
+  })
+  assert.equal(rejected.status, 401)
+
+  const accepted = await call('/integrations/partner-leads', {
+    method: 'POST', partnerSecret: 'runner-secret-for-tests',
+    body: { business_name: 'Harbor Cafe', instagram_handle: '@harbor.cafe', phone: '+919876543210', city: 'Bengaluru', outreach_channel: 'instagram', source_ref: 'lead-001' },
+  })
+  assert.equal(accepted.status, 201)
+  const lead = (await accepted.json()).lead
+  assert.equal(lead.instagram_handle, 'harbor.cafe')
+
+  assert.equal((await call('/admin/partner-leads')).status, 401)
+  const nonAdmin = await token('auth0|restaurant-owner', audience, { role: 'owner' })
+  assert.equal((await call('/admin/partner-leads', { accessToken: nonAdmin })).status, 403)
+  const admin = await token(adminSubject, audience)
+  const queue = await call('/admin/partner-leads', { accessToken: admin })
+  assert.equal(queue.status, 200)
+  assert.equal((await queue.json()).leads[0].id, lead.id)
+
+  const inviteResponse = await call('/admin/partner-leads/' + lead.id + '/invite', { method: 'POST', accessToken: admin })
+  assert.equal(inviteResponse.status, 201)
+  const invite = (await inviteResponse.json()).invite
+  const onboardingToken = new URL(invite.url).hash.slice('#token='.length)
+  assert.match(onboardingToken, /^[A-Za-z0-9_-]{43}$/)
+  const lookup = await call('/partner/onboarding/lookup', { method: 'POST', body: { token: onboardingToken } })
+  assert.equal(lookup.status, 200)
+  assert.equal((await lookup.json()).lead.business_name, 'Harbor Cafe')
+
+  const completed = await call('/partner/onboarding/complete', {
+    method: 'POST',
+    body: {
+      token: onboardingToken, business_name: 'Harbor Cafe', legal_name: 'Harbor Cafe Foods LLP',
+      slug: 'harbor-cafe', owner_email: 'owner@harbor.example', city: 'Bengaluru',
+      gstin: '29ABCDE1234F1Z5', fssai_license_no: '12345678901234',
+      tables: ['Table 1', 'Table 2'], menu: [{ name: 'Idli', price_minor: 3000, food_type: 'veg' }],
+    },
+  })
+  assert.equal(completed.status, 201)
+  const payload = await completed.json()
+  const tenant = db.prepare('SELECT id,name,slug FROM tenants WHERE id=?').get(payload.tenant.id)
+  assert.equal(tenant.slug, 'harbor-cafe')
+  const profile = db.prepare('SELECT gstin,fssai_license_no FROM restaurant_profiles WHERE tenant_id=?').get(tenant.id)
+  assert.equal(profile.gstin, '29ABCDE1234F1Z5')
+  assert.equal(profile.fssai_license_no, '12345678901234')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenant.id).n, 2)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenant.id).n, 1)
+  assert.equal(db.prepare("SELECT count(*) AS n FROM platform_owner_invitations WHERE tenant_id=? AND status='pending'").get(tenant.id).n, 1)
+  assert.equal(db.prepare("SELECT status FROM partner_leads WHERE id=?").get(lead.id).status, 'converted')
+  assert.deepEqual(demoWrites, [])
+  assert.equal((await call('/partner/onboarding/lookup', { method: 'POST', body: { token: onboardingToken } })).status, 404)
+})
+
+test('package upload endpoint fails closed without private R2 storage and rejects non-Super Admin identities', async () => {
+  const anonymous = await call('/admin/releases/upload', { method: 'POST' })
+  assert.equal(anonymous.status, 401)
+  for (const role of ['owner', 'manager', 'cook', 'waiter', 'guest']) {
+    const identity = await token('auth0|test-' + role, audience, { role })
+    const denied = await call('/admin/releases/upload', { method: 'POST', accessToken: identity })
+    assert.equal(denied.status, 403, role + ' must be denied')
+  }
+  const admin = await token(adminSubject, audience)
+  const response = await call('/admin/releases/upload', { method: 'POST', accessToken: admin })
+  assert.equal(response.status, 503)
+  assert.equal((await response.json()).required_binding, 'RELEASE_BUCKET')
 })
