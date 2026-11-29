@@ -151,3 +151,8 @@ CI FAILURE DIAGNOSIS — 2026-11-29
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Build #620 passed the frontend stage and API tests exposed one fixture mismatch: worker/worker.test.mjs constructs its in-memory D1 schema by applying migrations 0001–0010 manually. The new settings SELECT correctly requires migration 0011, but the test fixture had not applied it or recorded it in d1_migrations, causing the owner settings endpoint to return HTTP 500.
 - Updated the in-memory worker test fixture to apply and record migration 0011. This affects only disposable test databases, not production or Demo Bistro data.
+
+
+CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
+- Build/API run #622 executed 212/214 unit tests and found two stale test expectations after the migration addition: readiness still expected migration 0010, and release preflight treated migration version 11 as future although the PostgreSQL migration chain now reaches 15.
+- Updated the readiness assertion to expect 0011_shared_daily_table_pin.sql and moved the intentionally unsupported future manifest version to 16. No production migration was run; only test assertions changed.
