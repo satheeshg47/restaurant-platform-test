@@ -57,7 +57,7 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
     await bottomNav.getByRole('button', { name: 'More workspace options' }).click()
     await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Settings' }).click()
   } else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Settings' }).click()
-  await expect(ownerPage.getByRole('checkbox', { name: /Use one shared daily PIN for all tables/ })).not.toBeChecked()
+  await expect(ownerPage.getByRole('checkbox', { name: /Require one shared daily PIN for all tables/ })).not.toBeChecked()
   if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Tables' }).click()
   else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Tables & QR' }).click()
 
@@ -103,13 +103,13 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(orderOne.order_number).not.toBe(orderTwo.order_number)
 
   expect((await api(guestOne, 'POST', '/api/restaurant/' + DEMO_SLUG + '/guest/' + tokenOne + '/requests', {
-    session_id: sessionOne.id, guest_pin: sessionOne.guest_pin, request_type: 'need_water',
+    session_id: sessionOne.id, request_type: 'need_water',
   })).status).toBe(201)
   expect((await api(guestTwo, 'POST', '/api/restaurant/' + DEMO_SLUG + '/guest/' + tokenTwo + '/requests', {
-    session_id: sessionTwo.id, guest_pin: sessionTwo.guest_pin, request_type: 'call_waiter',
+    session_id: sessionTwo.id, request_type: 'call_waiter',
   })).status).toBe(201)
   expect((await api(guestOne, 'POST', '/api/restaurant/' + DEMO_SLUG + '/guest/' + tokenOne + '/requests', {
-    session_id: sessionOne.id, guest_pin: sessionOne.guest_pin, request_type: 'request_bill',
+    session_id: sessionOne.id, request_type: 'request_bill',
   })).status).toBe(201)
 
   const cookContext = await createContextPage(browser, viewport)
@@ -158,7 +158,7 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(waiterAudit.overflow).toBe(false)
   expect(waiterAudit.undersized).toEqual([])
   const openTableCard = waiterPage.locator('.restaurant-table-card').filter({ has: waiterPage.getByText(tableOne.label, { exact: true }) })
-  for (const action of [/Regenerate guest PIN for/,/View or print bill for/,/Record payment for/,/Close session for/]) await expect(openTableCard.getByRole('button', { name: action })).toBeVisible()
+  for (const action of [/Show shared guest PIN for/,/View or print bill for/,/Record payment for/,/Close session for/]) await expect(openTableCard.getByRole('button', { name: action })).toBeVisible()
   const billApi = await api(waiterPage, 'GET', '/api/restaurant/' + DEMO_SLUG + '/waiter/sessions/' + sessionOne.id + '/bill')
   console.log('Bill API response status:', billApi.status)
   expect(billApi.status, JSON.stringify(billApi.body)).toBe(200)
