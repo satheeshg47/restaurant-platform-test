@@ -821,6 +821,7 @@
 @media(min-width:761px){
  .owner-mobile-bottom-nav{padding-left:16px;padding-right:16px}
  .owner-mobile-bottom-nav button{min-height:52px;font-size:12px}
+ .owner-workspace-sidebar{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  .owner-workspace-sidebar:not(.open) nav button[data-tool="support"]:not(.active){display:none}
 }
 @media(max-width:760px){.owner-workspace-heading{gap:10px}.owner-workspace-back{min-height:38px;white-space:nowrap}.owner-mobile-nav-toggle{display:none}}
