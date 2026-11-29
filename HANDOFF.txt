@@ -202,3 +202,12 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Browser QA #150 exposed a typo in the new visibility filter: `getClientRects()` was called without the element receiver inside `filter`. Corrected it to `el.getClientRects()`; no application code changes were needed.
+
+
+FINAL COMBINED RELEASE QA CHECKPOINT — 2026-11-29
+- Build and test run #632 on commit cf14e81e71d8010308b3848d051c86299460db8c: SUCCESS (API tests, D1 migration application on isolated QA DB, PostgreSQL migration-chain validation, frontend build, Worker bundle).
+- Demo Bistro authenticated browser QA run #151 on the same commit: SUCCESS — 36 passed, 0 failed, 0 skipped across mobile 390×844 and desktop 1440×900. Includes owner navigation/More drawer, Add Table collapse, Reports presets/custom picker/chart, owner shared-PIN default-off setting, waiter queue order, >=36px action targets, receipt columns/footer, authenticated role flows and zero-overflow checks.
+- CI-only QA reset operations ran exclusively against disposable local QA databases; production DB and production Demo Bistro DEMO_DB were not modified.
+- Production D1 pre-migration data snapshot: DB has 1 restaurant profile, 0 tables, 0 sessions; DEMO_DB has 1 restaurant profile, 10 tables, 369 sessions. Both migration ledgers currently stop before 0011_shared_daily_table_pin.sql.
+- Cloudflare Time Travel bookmarks recorded before production schema change: DB 000000ac-00000000-00005132-9c178c6a4128469df9c8007c71735fcf; DEMO_DB 0000008c-00000000-00005132-8734b6b4966af9d9461a0570e47b01aa.
+- Next: run final CI on this handoff checkpoint, then apply only additive migration 0011 to DB and DEMO_DB separately, verify row counts unchanged, merge PR #122, wait for Cloudflare Worker deployment, and verify /api/health and /api/ready.
