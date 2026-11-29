@@ -131,3 +131,11 @@ AUTONOMOUS EXECUTION SAFETY
 - Applied compact receipt typography and aligned amount columns to the customer bill view/print layout, preserving existing tax and invoice calculations.
 - IMPORTANT: Daily shared table PIN is NOT implemented in this commit. It needs a secure shared daily PIN generation/storage design and regression tests before enabling; existing per-session PIN and QR validation are intentionally unchanged. Do not represent this feature as complete.
 - CI has not yet run against these UI changes. Wait for Build and test and authenticated mobile/desktop Playwright QA before merge/deploy. Production DB and Demo Bistro DEMO_DB were not accessed or modified.
+
+
+2026-11-29 DAILY SHARED TABLE PIN IMPLEMENTATION
+- Added tenant-scoped owner setting shared_table_pin_enabled, default false, with matching D1 and PostgreSQL migrations.
+- When enabled, one six-digit PIN is deterministically derived per tenant and Asia/Kolkata business date using HMAC-SHA256 with AUTH_ENCRYPTION_KEY; no plaintext shared PIN is persisted. The shared PIN changes automatically at the next business-date boundary.
+- Session creation and staff PIN regeneration return the shared daily PIN while enabled; verification checks the current daily shared PIN and retains session-open, expiry and attempt-limit checks. When disabled, existing random per-session PIN generation and verification remain in effect.
+- Owner settings UI exposes the toggle and explains daily rotation. Enabling is rejected if AUTH_ENCRYPTION_KEY is unavailable.
+- Migration must be applied by CI/deployment as normal; do not manually reset either DB. QA/build pending for commit.

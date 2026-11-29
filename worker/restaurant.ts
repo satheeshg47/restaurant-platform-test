@@ -6,7 +6,7 @@ import { handleGuestReviewRoutes, handleRestaurantReviewRoutes } from './restaur
 import { handleRestaurantDataExport } from './restaurant-export.ts'
 import { handleGuestOrder } from './guest-orders.ts'
 import { handleGuestLifecycle } from './guest-lifecycle.ts'
-import { hashGuestPin, verifyGuestSessionPin } from './guest-session-security.ts'
+import { dailySharedGuestPin, hashGuestPin, verifyGuestSessionPin } from './guest-session-security.ts'
 import type { Env, Identity } from './types.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -197,7 +197,7 @@ async function handleSettings(request: Request, env: Env, actor: TenantActor): P
   if (request.method === 'GET') {
     const row = await env.DB.prepare(
       `SELECT display_name,currency_code,timezone,default_language,tax_mode,tax_rate,gst_rate,
-        tax_inclusive,accepting_orders,legal_name,gstin,fssai_license_no,address_line1,address_line2,city,state_name,state_code,postal_code,invoice_prefix
+        tax_inclusive,accepting_orders,shared_table_pin_enabled,legal_name,gstin,fssai_license_no,address_line1,address_line2,city,state_name,state_code,postal_code,invoice_prefix
        FROM restaurant_profiles WHERE tenant_id=?`,
     ).bind(actor.tenantId).first<Record<string, unknown>>()
     if (!row) fail(404, 'restaurant_profile_not_configured')
@@ -205,7 +205,7 @@ async function handleSettings(request: Request, env: Env, actor: TenantActor): P
   }
   if (request.method !== 'PATCH') return json(405, { error: 'method_not_allowed' })
   const body = await readBody(request)
-  const allowed = new Set(['display_name','currency_code','timezone','default_language','tax_mode','tax_rate','gst_rate','tax_inclusive','accepting_orders','legal_name','gstin','fssai_license_no','address_line1','address_line2','city','state_name','state_code','postal_code','invoice_prefix'])
+  const allowed = new Set(['display_name','currency_code','timezone','default_language','tax_mode','tax_rate','gst_rate','tax_inclusive','accepting_orders','shared_table_pin_enabled','legal_name','gstin','fssai_license_no','address_line1','address_line2','city','state_name','state_code','postal_code','invoice_prefix'])
   if (!Object.keys(body).length || Object.keys(body).some(key => !allowed.has(key))) fail(400, 'invalid_settings')
   const current = await env.DB.prepare('SELECT * FROM restaurant_profiles WHERE tenant_id=?').bind(actor.tenantId).first<Record<string, unknown>>()
   if (!current) fail(404, 'restaurant_profile_not_configured')
@@ -218,7 +218,7 @@ async function handleSettings(request: Request, env: Env, actor: TenantActor): P
     if (!Number.isFinite(value) || value < 0 || value > 100) fail(400, 'invalid_settings')
     merged[key] = value
   }
-  for (const key of ['tax_inclusive','accepting_orders']) if (typeof merged[key] !== 'boolean' && merged[key] !== 0 && merged[key] !== 1) fail(400, 'invalid_settings')
+  for (const key of ['tax_inclusive','accepting_orders','shared_table_pin_enabled']) if (typeof merged[key] !== 'boolean' && merged[key] !== 0 && merged[key] !== 1) fail(400, 'invalid_settings')
   const optionalText = ['legal_name','address_line1','address_line2','city','state_name','postal_code']
   for (const key of optionalText) {
     if (merged[key] === '') merged[key] = null
@@ -231,13 +231,14 @@ async function handleSettings(request: Request, env: Env, actor: TenantActor): P
   if (merged.state_code === '') merged.state_code = null
   if (merged.state_code !== null && merged.state_code !== undefined && (typeof merged.state_code !== 'string' || !/^\d{2}$/.test(merged.state_code))) fail(400, 'invalid_state_code')
   if (typeof merged.invoice_prefix !== 'string' || !/^[A-Z0-9]{1,3}$/.test(merged.invoice_prefix)) fail(400, 'invalid_invoice_prefix')
-  const columns = ['display_name','currency_code','timezone','default_language','tax_mode','tax_rate','gst_rate','tax_inclusive','accepting_orders','legal_name','gstin','fssai_license_no','address_line1','address_line2','city','state_name','state_code','postal_code','invoice_prefix']
-  const values = columns.map(key => key === 'display_name' ? String(merged[key]).trim() : (key === 'tax_inclusive' || key === 'accepting_orders') ? Number(Boolean(merged[key])) : merged[key] ?? null)
+  if (Boolean(merged.shared_table_pin_enabled) && !env.AUTH_ENCRYPTION_KEY) fail(503, 'shared_table_pin_secret_not_configured')
+  const columns = ['display_name','currency_code','timezone','default_language','tax_mode','tax_rate','gst_rate','tax_inclusive','accepting_orders','shared_table_pin_enabled','legal_name','gstin','fssai_license_no','address_line1','address_line2','city','state_name','state_code','postal_code','invoice_prefix']
+  const values = columns.map(key => key === 'display_name' ? String(merged[key]).trim() : (['tax_inclusive','accepting_orders','shared_table_pin_enabled'].includes(key)) ? Number(Boolean(merged[key])) : merged[key] ?? null)
   const assignments = columns.map((key,index) => `${key}=?`).join(',')
   const result = await env.DB.prepare(
     `UPDATE restaurant_profiles SET ${assignments},updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
      WHERE tenant_id=? RETURNING display_name,currency_code,timezone,default_language,tax_mode,tax_rate,gst_rate,
-       tax_inclusive,accepting_orders,legal_name,gstin,fssai_license_no,address_line1,address_line2,city,state_name,state_code,postal_code,invoice_prefix`,
+       tax_inclusive,accepting_orders,shared_table_pin_enabled,legal_name,gstin,fssai_license_no,address_line1,address_line2,city,state_name,state_code,postal_code,invoice_prefix`,
   ).bind(...values, actor.tenantId).all<Record<string, unknown>>()
   if (!result.results[0]) fail(404, 'restaurant_profile_not_configured')
   return json(200, { settings: normalizeSettings(result.results[0]) })
@@ -361,8 +362,10 @@ async function handleTables(request: Request, env: Env, actor: TenantActor, part
     if (!table) fail(404, 'table_not_found')
     try {
       const sessionId = crypto.randomUUID()
-      const guestPin = createGuestPin()
-      const pinExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+      const pinSettings = await env.DB.prepare('SELECT shared_table_pin_enabled,timezone FROM restaurant_profiles WHERE tenant_id=?').bind(actor.tenantId).first<{shared_table_pin_enabled:number;timezone:string|null}>()
+      const sharedEnabled = Number(pinSettings?.shared_table_pin_enabled || 0) === 1
+      const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, pinSettings?.timezone || 'Asia/Kolkata') : createGuestPin()
+      const pinExpiresAt = new Date(Date.now() + (sharedEnabled ? 24 : 2) * 60 * 60 * 1000).toISOString()
       const pinHash = await hashGuestPin(sessionId, guestPin)
       const result = await env.DB.prepare(
         `INSERT INTO restaurant_table_sessions(id,tenant_id,table_id,guest_count,opened_by,guest_pin_hash,guest_pin_expires_at,guest_pin_attempts)
@@ -382,8 +385,10 @@ async function handleTables(request: Request, env: Env, actor: TenantActor, part
     const session = await env.DB.prepare("SELECT id FROM restaurant_table_sessions WHERE tenant_id=? AND table_id=? AND id=? AND status='open'")
       .bind(actor.tenantId, tableId, sessionId).first()
     if (!session) fail(404, 'session_not_found')
-    const guestPin = createGuestPin()
-    const pinExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+    const pinSettings = await env.DB.prepare('SELECT shared_table_pin_enabled,timezone FROM restaurant_profiles WHERE tenant_id=?').bind(actor.tenantId).first<{shared_table_pin_enabled:number;timezone:string|null}>()
+    const sharedEnabled = Number(pinSettings?.shared_table_pin_enabled || 0) === 1
+    const guestPin = sharedEnabled ? await dailySharedGuestPin(env, actor.tenantId, pinSettings?.timezone || 'Asia/Kolkata') : createGuestPin()
+    const pinExpiresAt = new Date(Date.now() + (sharedEnabled ? 24 : 2) * 60 * 60 * 1000).toISOString()
     const pinHash = await hashGuestPin(sessionId, guestPin)
     const result = await env.DB.prepare("UPDATE restaurant_table_sessions SET guest_pin_hash=?,guest_pin_expires_at=?,guest_pin_attempts=0 WHERE tenant_id=? AND table_id=? AND id=? AND status='open' RETURNING id,guest_pin_expires_at")
       .bind(pinHash, pinExpiresAt, actor.tenantId, tableId, sessionId).first<Record<string, unknown>>()
