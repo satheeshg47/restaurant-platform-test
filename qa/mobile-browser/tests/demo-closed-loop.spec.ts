@@ -20,6 +20,31 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   const ownerPage = ownerContext.page
   const owner = await signIn(ownerPage, QA_CREDENTIALS.owner)
   expect(owner.tenant_role).toBe('owner')
+  await ownerPage.goto('/owner?demo=1', { waitUntil: 'domcontentloaded' })
+  await expect(ownerPage.locator('.owner-workspace-layout')).toBeVisible({ timeout: 20000 })
+  const bottomNav = ownerPage.locator('.owner-mobile-bottom-nav')
+  if (viewport.width < 500) {
+    await expect(bottomNav.getByRole('button', { name: 'Reports' })).toBeVisible()
+    await expect(bottomNav.getByRole('button', { name: 'Support' })).toHaveCount(0)
+    await bottomNav.getByRole('button', { name: 'More workspace options' }).click()
+    await expect(ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Support inbox' })).toBeVisible()
+    await bottomNav.getByRole('button', { name: 'Tables' }).click()
+  } else {
+    await expect(ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Reports' })).toBeVisible()
+    await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Tables & QR' }).click()
+  }
+  await expect(ownerPage.getByRole('button', { name: 'Add table' })).toBeVisible()
+  await expect(ownerPage.locator('.restaurant-table-form')).toHaveCount(0)
+  await ownerPage.getByRole('button', { name: 'Add table' }).click()
+  await expect(ownerPage.locator('.restaurant-table-form')).toBeVisible()
+  await ownerPage.locator('.restaurant-table-form').getByRole('button', { name: 'Cancel' }).click()
+  await expect(ownerPage.locator('.restaurant-table-form')).toHaveCount(0)
+  if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Reports' }).click()
+  else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Reports' }).click()
+  for (const preset of ['Today', '2D', '3D', '7D', '1M', '📅 Custom']) await expect(ownerPage.getByRole('button', { name: preset })).toBeVisible()
+  if (viewport.width < 500) await bottomNav.getByRole('button', { name: 'Tables' }).click()
+  else await ownerPage.locator('.owner-workspace-sidebar').getByRole('button', { name: 'Tables & QR' }).click()
+
   const ownerRestaurants = await api(ownerPage, 'GET', '/api/owner/restaurants')
   const demo = ownerRestaurants.body.restaurants.find((entry: any) => entry.tenant_slug === DEMO_SLUG)
   expect(demo).toBeTruthy()
@@ -44,6 +69,9 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   expect(sessionTwoResult.status).toBe(201)
   const sessionOne = sessionOneResult.body.session
   const sessionTwo = sessionTwoResult.body.session
+  expect(sessionOne.guest_pin).toMatch(/^\\d{6}$/)
+  expect(sessionTwo.guest_pin).toMatch(/^\\d{6}$/)
+  expect(sessionOne.guest_pin).not.toBe(sessionTwo.guest_pin)
 
   const guestOneContext = await createContextPage(browser, viewport)
   const guestTwoContext = await createContextPage(browser, viewport)
@@ -99,12 +127,21 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
   await expect(cookPage.locator('.restaurant-kot-print.print-width-58')).toBeVisible()
   await cookPage.emulateMedia({ media: 'screen' })
   await waiterPage.getByRole('button', { name: 'Refresh' }).click()
+  const waiterQueueOrder = await waiterPage.evaluate(() => ['.waiter-requests','.waiter-ready','.waiter-tables'].map(selector => {
+    const element = document.querySelector(selector)
+    return element ? element.getBoundingClientRect().top : -1
+  }))
+  expect(waiterQueueOrder[0]).toBeGreaterThanOrEqual(0)
+  expect(waiterQueueOrder[0]).toBeLessThan(waiterQueueOrder[1])
+  expect(waiterQueueOrder[1]).toBeLessThan(waiterQueueOrder[2])
+  const openTableCard = waiterPage.locator('.restaurant-table-card').filter({ has: waiterPage.getByText(tableOne.label, { exact: true }) })
+  for (const action of [/Regenerate guest PIN for/,/View or print bill for/,/Record payment for/,/Close session for/]) await expect(openTableCard.getByRole('button', { name: action })).toBeVisible()
   const billApi = await api(waiterPage, 'GET', '/api/restaurant/' + DEMO_SLUG + '/waiter/sessions/' + sessionOne.id + '/bill')
   console.log('Bill API response status:', billApi.status)
   expect(billApi.status, JSON.stringify(billApi.body)).toBe(200)
   expect(billApi.body.items.some((item: any) => item.item_name_snapshot === 'Masala Dosa')).toBe(true)
   const tableCard = waiterPage.locator('.restaurant-table-card').filter({ has: waiterPage.getByText(tableOne.label, { exact: true }) })
-  await tableCard.getByRole('button', { name: 'View / print bill' }).click()
+  await tableCard.getByRole('button', { name: /View or print bill/ }).click()
   const billModal = waiterPage.locator('.restaurant-bill-modal')
   await expect(billModal).toContainText('Masala Dosa')
   await expect(billModal).toContainText('Large')
@@ -164,7 +201,7 @@ test('Guest QR order flows through kitchen, waiter, payment, reports and reviews
     if (entry.tableId === tableOne.id) {
       await waiterPage.getByRole('button', { name: 'Refresh' }).click()
       const tableCard = waiterPage.locator('.restaurant-table-card').filter({ has: waiterPage.getByText(tableOne.label, { exact: true }) })
-      await tableCard.getByRole('button', { name: 'View / print bill' }).click()
+      await tableCard.getByRole('button', { name: /View or print bill/ }).click()
       const invoiceModal = waiterPage.locator('.restaurant-bill-modal')
       await expect(invoiceModal).toContainText('GSTIN: 29ABCDE1234F1Z5')
       await expect(invoiceModal).toContainText('FSSAI License No: 11223344556677')

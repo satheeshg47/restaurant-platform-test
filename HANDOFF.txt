@@ -160,3 +160,10 @@ CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 
 CI FAILURE DIAGNOSIS — 2026-11-29 (continued)
 - Build #623 passed API tests and applied all D1 migrations, then failed the PostgreSQL migration-chain assertion because .github/workflows/build.yml still hard-coded 14 tracked PostgreSQL migrations. The new migration 0015 correctly raised the chain to 15; updated the CI assertion to 15.
+
+
+QA COVERAGE AND LIVE READINESS UPDATE — 2026-11-29
+- Updated authenticated Playwright role journey selectors for compact icon actions and added checks for waiter queue order, owner Reports presets, collapsed Add Table form, More drawer Support access, and owner bottom navigation.
+- Added a worker unit test for six-digit deterministic tenant daily shared PIN derivation.
+- Updated main-branch live smoke readiness assertion to expect D1 migration 0011_shared_daily_table_pin.sql.
+- The Playwright workflow still needs to complete on the latest commit; no merge or production deploy until final CI confirms zero failed and zero skipped tests.

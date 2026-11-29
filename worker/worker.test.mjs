@@ -7,6 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import worker from './index.ts'
 import { handleRestaurantDataExport } from './restaurant-export.ts'
 import { decryptTotpSecret, generateTotpCode, hashPassword } from './native-auth-crypto.ts'
+import { dailySharedGuestPin } from './guest-session-security.ts'
 
 class Statement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = [] }
@@ -1130,4 +1131,12 @@ test('Super Admin can suspend and reactivate a tenant with an audit trail', asyn
   assert.equal(reactivated.status, 200)
   assert.equal((await reactivated.json()).tenant.status, 'active')
   assert.equal(db.prepare("SELECT count(*) AS count FROM platform_audit_events WHERE action='tenant.status_changed' AND resource_id=?").get(tenantId).count, 2)
+})
+
+
+test('daily shared guest PIN is six digits and deterministic for the tenant business date', async () => {
+  const first = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  const second = await dailySharedGuestPin(env, tenantId, 'Asia/Kolkata')
+  assert.match(first, /^\\d{6}$/)
+  assert.equal(second, first)
 })
