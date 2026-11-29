@@ -13,6 +13,8 @@ import Subscriptions from './Subscriptions'
 import Monitoring from './Monitoring'
 import UpdateCentre from './UpdateCentre'
 import Communications from './Communications'
+import PartnerLeads from './PartnerLeads'
+import PartnerOnboarding from './PartnerOnboarding'
 import RestaurantMenu from './RestaurantMenu'
 import RestaurantOperations from './RestaurantOperations'
 import RestaurantTables from './RestaurantTables'
@@ -27,7 +29,7 @@ import StaffPortal from './StaffPortal'
 import SignIn from './SignIn'
 import { apiFetch, completeOidcLogin, setSessionToken as setApiSessionToken } from './auth'
 
-type Section = 'Overview' | 'Applications' | 'Restaurant Suite' | 'Tables & QR' | 'Kitchen & Service' | 'Restaurant Settings' | 'Restaurant Reports' | 'Customer Reviews' | 'Restaurant Data Export' | 'Owners' | 'Communications' | 'Subscriptions' | 'Update Centre' | 'Data & Backups' | 'Monitoring' | 'Security' | 'Audit Log' | 'Admin Area'
+type Section = 'Overview' | 'Applications' | 'Restaurant Suite' | 'Tables & QR' | 'Kitchen & Service' | 'Restaurant Settings' | 'Restaurant Reports' | 'Customer Reviews' | 'Restaurant Data Export' | 'Owners' | 'Partner Leads' | 'Communications' | 'Subscriptions' | 'Update Centre' | 'Data & Backups' | 'Monitoring' | 'Security' | 'Audit Log' | 'Admin Area'
 type AppRecord = { id: string; name: string; category: string; status: 'Active' | 'Draft' | 'Paused'; initials: string; tone: string }
 type OverviewEvent = { id: string; action: string; resource_type: string; created_at: string }
 type NativeMembership = { tenant_id: string; tenant_name: string; tenant_slug: string; membership_role: string; staff_id: string | null; staff_role: 'cook' | 'waiter' | 'manager' | null; display_name: string | null }
@@ -37,6 +39,7 @@ const nav: { label: string; section: Section; icon: typeof LayoutDashboard }[] =
   { label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
   { label: 'Apps', section: 'Applications', icon: AppWindow },
   { label: 'Subscribers', section: 'Owners', icon: Users },
+  { label: 'Partners', section: 'Partner Leads', icon: Store },
   { label: 'Messages', section: 'Communications', icon: MessageCircle },
   { label: 'Subscriptions', section: 'Subscriptions', icon: CreditCard },
   { label: 'Updates', section: 'Update Centre', icon: FileCheck2 },
@@ -59,6 +62,7 @@ function App() {
 
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 3200) }
 
+  const partnerOnboardingRoute = window.location.pathname === '/partner/onboarding' || window.location.pathname === '/partner/onboarding/'
   const ownerRoute = window.location.pathname === '/owner' || window.location.pathname === '/owner/'
   const ownerInviteRoute = window.location.pathname === '/owner/invitations/accept'
   const staffRoute = window.location.pathname === '/staff' || window.location.pathname === '/staff/'
@@ -134,6 +138,7 @@ function App() {
   const guestRoute = window.location.pathname.match(/^\/r\/([^/]+)\/([^/]+)\/?$/)
   if (guestRoute) return <GuestMenu slug={decodeURIComponent(guestRoute[1])} token={decodeURIComponent(guestRoute[2])} />
   if (!authReady) return <div className="signin-screen"><div className="signin-card">Completing secure sign-in…</div></div>
+  if (partnerOnboardingRoute) return <PartnerOnboarding />
   if (staffLoginRoute) return <SignIn role="staff" error={authError} onAuthenticated={handleNativeAuthenticated}/>
   if (sessionToken === 'native' && nativeUser?.tenant_role === 'staff') {
     const membership = nativeUser.memberships?.find(item => item.membership_role === 'staff' && item.staff_role && item.tenant_slug)
@@ -183,6 +188,7 @@ function App() {
           {section === 'Overview' && <Overview setSection={setSection}/>}
           {section === 'Applications' && <Applications />}
           {section === 'Owners' && <Owners />}
+          {section === 'Partner Leads' && <PartnerLeads />}
           {section === 'Restaurant Suite' && <RestaurantMenu />}
           {section === 'Tables & QR' && <RestaurantTables />}
           {section === 'Kitchen & Service' && <RestaurantOperations />}
