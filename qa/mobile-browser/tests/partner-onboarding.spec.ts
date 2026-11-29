@@ -50,7 +50,7 @@ test('Super Admin partner lead invite, self-onboarding and ZIP intake controls w
   await page.getByLabel('GSTIN (optional)').fill('29ABCDE1234F1Z5')
   await page.getByLabel('FSSAI licence number (optional)').fill('12345678901234')
   await page.getByLabel('Initial table count (1–30)').fill('2')
-  await page.getByLabel(/Starter menu/).fill('Idli, 30, veg\\nDosa, 50, veg')
+  await page.getByLabel(/Starter menu/).fill('Idli, 30, veg\nDosa, 50, veg')
   await page.getByRole('button', { name: 'Create restaurant workspace' }).click()
   await expect(page.getByRole('heading', { name: 'Restaurant profile created' })).toBeVisible({ timeout: 20000 })
   await expect(page.getByRole('link', { name: 'Continue to owner invitation' })).toBeVisible()
