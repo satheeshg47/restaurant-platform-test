@@ -1173,6 +1173,12 @@ test('partner lead intake is secret-protected, admin-only in the queue, and prov
   const lead = (await accepted.json()).lead
   assert.equal(lead.instagram_handle, 'harbor.cafe')
 
+  const duplicateLead = await call('/integrations/partner-leads', {
+    method: 'POST', partnerSecret: 'runner-secret-for-tests',
+    body: { business_name: 'Harbor Cafe Duplicate', instagram_handle: 'harbor.duplicate', city: 'Bengaluru', outreach_channel: 'instagram', source_ref: 'lead-001' },
+  })
+  assert.equal(duplicateLead.status, 409, 'Retries with the same provider source reference must not create duplicate leads')
+
   assert.equal((await call('/admin/partner-leads')).status, 401)
   const nonAdmin = await token('auth0|restaurant-owner', audience, { role: 'owner' })
   assert.equal((await call('/admin/partner-leads', { accessToken: nonAdmin })).status, 403)
