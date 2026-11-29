@@ -101,6 +101,7 @@ beforeEach(() => {
     '0009_totp_replay_protection.sql',
     '0010_table_guest_pin_and_fssai.sql',
     '0011_shared_daily_table_pin.sql',
+    '0012_partner_lead_onboarding.sql',
   ]) db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(name)
   tenantId = crypto.randomUUID()
   db.prepare('INSERT INTO tenants(id,name,slug,status) VALUES(?,?,?,?)').run(tenantId, 'Test Restaurant', 'test-restaurant', 'active')
