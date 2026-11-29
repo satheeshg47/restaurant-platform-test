@@ -1212,6 +1212,15 @@ test('partner lead intake is secret-protected, admin-only in the queue, and prov
   const profile = db.prepare('SELECT gstin,fssai_license_no FROM restaurant_profiles WHERE tenant_id=?').get(tenant.id)
   assert.equal(profile.gstin, '29ABCDE1234F1Z5')
   assert.equal(profile.fssai_license_no, '12345678901234')
+  const profileSettings = JSON.parse(db.prepare('SELECT settings FROM restaurant_profiles WHERE tenant_id=?').get(tenant.id).settings)
+  assert.equal(profileSettings.contact_phone, '+919876543210')
+  assert.equal(profileSettings.instagram_handle, 'harbor.cafe')
+  assert.equal(payload.table_qr_links.length, 2)
+  for (const qr of payload.table_qr_links) {
+    const qrToken = new URL(qr.url).pathname.split('/').pop()
+    const expectedHash = createHash('sha256').update(qrToken).digest('hex')
+    assert.equal(db.prepare('SELECT public_token_hash FROM restaurant_tables WHERE tenant_id=? AND label=?').get(tenant.id, qr.label).public_token_hash, expectedHash)
+  }
   assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_tables WHERE tenant_id=?').get(tenant.id).n, 2)
   assert.equal(db.prepare('SELECT count(*) AS n FROM restaurant_menu_items WHERE tenant_id=?').get(tenant.id).n, 1)
   assert.equal(db.prepare("SELECT count(*) AS n FROM platform_owner_invitations WHERE tenant_id=? AND status='pending'").get(tenant.id).n, 1)
