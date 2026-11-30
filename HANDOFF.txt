@@ -134,3 +134,17 @@ Deployment details:
 - Health/readiness verification: check the read-only live-smoke workflow for /api/health -> 200 and /api/ready -> 200. If the GitHub push workflow is not emitted for the API-created commit, verify these two endpoints directly before declaring release complete.
 - The production demo-role smoke workflow remains skipped for commits whose title contains [skip-demo-db-smoke].
 - No Cloudflare plan upgrade; account remains on its existing standard usage model.
+
+
+
+## 2026-11-30 — Guest PIN, owner quick-nav and live health verification follow-up
+- Feature release PR #125 was squash-merged to main as `a1e13935f1d1b7e01a3a1ba160d66d6053d977f5`: https://github.com/satheeshg47/restaurant-platform-test/pull/125
+- Changes: guest table PIN disabled by default; owner opt-in uses the shared daily table PIN; existing QR/session anti-prank checks remain; owner quick access is exactly Menu, Tables, Kitchen, Reports, More, with Support inside More. Existing Table and Kitchen layouts were preserved.
+- Main isolated authenticated browser QA run #202 (workflow run `46296299439`) passed 40/40 Playwright tests: 0 failed, 0 skipped. The run covered mobile 390×844 and desktop 1440×900. Explicit guest-no-PIN and exact-five-item navigation assertions passed in both projects.
+- Run #202 details: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46296299439
+- Live health probe PR #126 (verification-only; not to be merged) adds GET-only tests for the live Worker: https://github.com/satheeshg47/restaurant-platform-test/pull/126
+- Live health workflow run #1 / GitHub run `46437282152` passed. Live `/api/health` returned HTTP 200 with environment=production; live `/api/ready` returned HTTP 200 with status=ready, database=ok, schema=complete, latest migration `0011_shared_daily_table_pin.sql`. Logs: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46437282152
+- Additional PR #126 authenticated QA run #203 (`46437281095`) and build/test run #688 (`46437281101`) were still running when this entry was prepared; check final conclusions before closing the temporary PR.
+- Current observed live Worker version: v124 (latest deployment observed 2026-11-29 18:35 UTC). Version v122 was the first build tied directly to feature merge commit. Confirm latest deployment after the follow-up main handoff commit.
+- Data safety: isolated QA runs used local disposable D1 databases. No production DB or Demo Bistro DEMO_DB reset/write was performed. Their bindings remain separate. `demo.admin` remains preview-only. No paid Cloudflare plan upgrade.
+- Temporary live-health probe PR is verification-only and must not be merged; close it after its required checks complete.
