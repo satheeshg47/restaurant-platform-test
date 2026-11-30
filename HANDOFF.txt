@@ -145,6 +145,14 @@ Deployment details:
 - Live health probe PR #126 (verification-only; not to be merged) adds GET-only tests for the live Worker: https://github.com/satheeshg47/restaurant-platform-test/pull/126
 - Live health workflow run #1 / GitHub run `46437282152` passed. Live `/api/health` returned HTTP 200 with environment=production; live `/api/ready` returned HTTP 200 with status=ready, database=ok, schema=complete, latest migration `0011_shared_daily_table_pin.sql`. Logs: https://github.com/satheeshg47/restaurant-platform-test/actions/runs/46437282152
 - Additional PR #126 authenticated QA run #203 (`46437281095`) and build/test run #688 (`46437281101`) were still running when this entry was prepared; check final conclusions before closing the temporary PR.
-- Current observed live Worker version: v124 (latest deployment observed 2026-11-29 18:35 UTC). Version v122 was the first build tied directly to feature merge commit. Confirm latest deployment after the follow-up main handoff commit.
+- Current live Worker version confirmed: v124, version ID `b46628a3-bc74-442d-9c33-4e16a9da4b2e`; deployment ID `73f6caf5-54dc-494d-b919-790250442dcf` assigns 100% traffic to v124. Version v122 was the first build tied directly to feature merge commit. Read-only verification was performed on the live URL after deployment.
 - Data safety: isolated QA runs used local disposable D1 databases. No production DB or Demo Bistro DEMO_DB reset/write was performed. Their bindings remain separate. `demo.admin` remains preview-only. No paid Cloudflare plan upgrade.
 - Temporary live-health probe PR is verification-only and must not be merged; close it after its required checks complete.
+
+
+## 2026-11-30 — Verification PR closed
+- Live health probe workflow #1 / run `46437282152` succeeded with live `/api/health` HTTP 200 and `/api/ready` HTTP 200. Readiness response confirmed database=ok and schema=complete.
+- PR #126 was closed without merging after the read-only live health probe passed and the associated build/test run #688 (`46437281101`) succeeded. PR URL: https://github.com/satheeshg47/restaurant-platform-test/pull/126
+- Authenticated QA run #203 (`46437281095`): authenticated role/closed-loop test step passed; the explicit fail-if-skipped guard passed. The optional screenshot/PDF artifact capture step was still running at closure; it is not part of the required 40-test feature verification, which passed 40/40 with zero failures and zero skips in run #202.
+- Temporary health probe files/workflow were confined to the closed, unmerged verification branch and did not change main or the live Worker.
+- Final data-safety check: no production DB or Demo Bistro DEMO_DB writes/resets were performed; both remain separate. No paid Cloudflare plan upgrade; demo.admin remains preview-only.
